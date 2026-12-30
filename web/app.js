@@ -32,7 +32,11 @@ function show(id, text = '') {
   $(id).hidden = !text;
 }
 
+const standalone = document.documentElement.hasAttribute('data-standalone');
+const device = standalone ? await import('./standalone.js') : null;
+
 async function api(path, method = 'GET', data, signal) {
+  if (standalone) return device.action(path, method, data, signal);
   const response = await fetch(path, {
     method, signal, redirect: 'error', headers: { 'X-Stark-Vision': 'desktop', 'Content-Type': 'application/json' },
     body: data === undefined ? undefined : JSON.stringify(data),
@@ -66,6 +70,12 @@ function displaySource() {
   $('led').classList.toggle('live', !!stream);
   $('payload').textContent = media ? 'One frame per message' : 'Text only';
   if (!state) return;
+  if (standalone && !state.configured) {
+    $('provider').textContent = 'Connect a model';
+    $('modelId').textContent = 'Add your own API key';
+    $('privacy').textContent = 'Preview stays on this device. Choose a provider before sending.';
+    return;
+  }
   const p = state.providers.find(p => p.id === state.provider);
   const target = p?.name ?? 'ChatGPT';
   $('provider').textContent = target + (p?.local ? ' · Local' : '') + (state.configured ? '' : ' · Setup required');
@@ -181,7 +191,10 @@ $('reset').onclick = reset;
 
 async function send(mode = 'ask') {
   if (active) return cancel();
-  if (!state?.configured) return settings();
+  if (!state?.configured) {
+    if (standalone && modes[mode]) question.value = modes[mode];
+    return settings();
+  }
   const text = modes[mode] || question.value.trim();
   if (!text && !stream && !frame) return show('feedback', 'Enter a question or choose an image first.');
   if (mode !== 'ask' && !stream && !frame) {
@@ -300,6 +313,11 @@ function fields() {
   $('key').placeholder = p.hasKey ? 'Key set · Leave blank to keep' : p.requiresKey ? 'Required for this provider' : 'Optional';
   $('forget').hidden = !p.hasKey;
   $('key').required = p.requiresKey && !p.hasKey;
+  if (standalone) {
+    show('hint', device.setupHint(p));
+    $('forget').textContent = 'Clear this key on save';
+    return;
+  }
   show('hint', p.local ? 'Start your local server and load a vision model. Use its exact model ID. Only loopback addresses are allowed.'
     : p.id === 'custom' ? 'Use a trusted OpenAI-compatible API root, including its version path. Changing servers clears the saved key.'
     : 'Requests go to ' + new URL(p.baseUrl).host + '. Your provider may charge for API use. Keys stay in gateway memory.');
@@ -311,11 +329,13 @@ async function settings() {
     if (state && updated.revision !== state.revision) { reset(); closeMedia(); }
     state = updated;
     displaySource();
-    $('providerSelect').replaceChildren(new Option('ChatGPT plan', 'chatgpt'), ...state.providers.map(p => new Option(p.name, p.id)));
+    const options = state.providers.map(p => new Option(p.name, p.id));
+    if (!standalone) options.unshift(new Option('ChatGPT plan', 'chatgpt'));
+    $('providerSelect').replaceChildren(...options);
     $('providerSelect').value = state.provider;
     fields();
     openDialog('config', 'Connection settings');
-  } catch { show('feedback', 'Could not load connections. Check the gateway and reload.'); }
+  } catch { show('feedback', 'Could not load connections. Reload the page and try again.'); }
 }
 $('settings').onclick = $('model').onclick = settings;
 $('providerSelect').onchange = fields;
@@ -333,7 +353,13 @@ function connection() {
   }
   return data;
 }
-$('base').oninput = () => { $('available').hidden = true; };
+$('base').oninput = () => {
+  $('available').hidden = true;
+  if (standalone) {
+    $('key').value = '';
+    $('key').placeholder = 'Re-enter key for this server if required';
+  }
+};
 $('discover').onclick = async () => {
   const data = connection();
   $('discover').disabled = true;
@@ -359,9 +385,15 @@ $('config').onsubmit = async event => {
   if (data.provider !== 'chatgpt') data.model = $('modelField').value.trim();
   $('save').disabled = true;
   try {
+    const firstUse = standalone && !state.configured;
     state = await api('/admin/config', 'PUT', data);
-    reset();
-    closeMedia();
+    if (firstUse) {
+      displaySource();
+      show('feedback');
+    } else {
+      reset();
+      closeMedia();
+    }
     dialog.close();
   } catch (error) { show('problem', error.message); }
   finally { $('save').disabled = false; }
@@ -424,15 +456,41 @@ function renderPairing() {
   panel.append(reveal,token,rotate);
 }
 $('pair').onclick = () => {
+  if (standalone) {
+    device.guide($('pairing'));
+    openDialog('pairing', 'Install & glasses');
+    return;
+  }
   if (!state) return show('feedback','Gateway unavailable. Reload this page.');
   renderPairing();
   openDialog('pairing','Pair device');
 };
 
+if (standalone) {
+  window.addEventListener('pagehide', () => {
+    dialog.close();
+    $('key').value = '';
+    reset();
+    device.forgetAll();
+  });
+  window.addEventListener('pageshow', async event => {
+    if (event.persisted) {
+      state = await api('/admin/state');
+      displaySource();
+    }
+  });
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
+      .catch(() => show('feedback', 'Offline launch unavailable. You can still use this app online.'));
+  }
+}
+
 try {
   state = await api('/admin/state');
   displaySource();
-  const result = new URLSearchParams(location.search).get('connection');
+  if (standalone && location.hash === '#settings') await settings();
+  if (standalone && location.hash === '#glasses') $('pair').click();
+  const result = !standalone && new URLSearchParams(location.search).get('connection');
   if (result) history.replaceState(null,'','/');
   if (result === 'failed') show('feedback','Sign-in was cancelled or the plan was unavailable. Check your account and try again in Settings.');
   if (result === 'connected' && state.chatgpt.connected) {
@@ -443,4 +501,4 @@ try {
       localStorage.setItem(preference,'shown');
     }
   }
-} catch { show('feedback','Could not reach the gateway. Open the local address printed at startup.'); }
+} catch { show('feedback', standalone ? 'Could not start. Reload the app in a current browser.' : 'Could not reach the gateway. Open the local address printed at startup.'); }

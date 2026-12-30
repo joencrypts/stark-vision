@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { InputError, modes, instruction } from './config.mjs';
 
 export const imageLimit = 4 * 1024 * 1024;
@@ -12,11 +11,12 @@ function validateImage(value) {
   if (value.length > Math.ceil(imageLimit / 3) * 4) {
     throw new InputError('Use a JPEG smaller than 4 MiB.', 413);
   }
-  const bytes = Buffer.from(value, 'base64');
+  let bytes;
+  try { bytes = atob(value); }
+  catch { throw new InputError('Send a single JPEG as raw base64.'); }
   if (bytes.length > imageLimit) throw new InputError('Use a JPEG up to 4 MiB.', 413);
-  if (bytes.toString('base64') !== value ||
-      bytes.length < 10 || bytes[0] !== 255 || bytes[1] !== 216 || bytes[2] !== 255 ||
-      bytes.at(-2) !== 255 || bytes.at(-1) !== 217) {
+  if (btoa(bytes) !== value || bytes.length < 10 ||
+      !bytes.startsWith('\xff\xd8\xff') || !bytes.endsWith('\xff\xd9')) {
     throw new InputError('Send a single JPEG as raw base64.');
   }
 }
@@ -63,7 +63,7 @@ export function createChat({ settings, chatgpt, complete, now = Date.now }) {
     if (previous != null && (!prior || prior.owner !== owner || prior.revision !== revision)) {
       throw new InputError('This conversation expired or the provider changed. Start a new conversation.', 409);
     }
-    const id = previous ?? randomUUID();
+    const id = previous ?? crypto.randomUUID();
     if (running.size >= maxInFlight || [...running].some(item => item.id === id)) {
       throw new InputError('A request is in progress. Try again shortly.', 429);
     }

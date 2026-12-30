@@ -129,3 +129,24 @@ code { font-size:13px; overflow-wrap:anywhere; user-select:all; margin:10px 0 }
 
 #swap { width:min(42%,240px); margin:0; text-overflow:ellipsis; background:#0b0f10db }
 @media (max-width:530px) { .capture { flex-wrap:wrap } #swap { width:82% } }
+[data-standalone] body { padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
+[data-standalone] #pairing h3 { font-size:17px; margin-top:10px }
+[data-standalone] #pairing p { margin:10px 0 15px }
+[data-standalone] #pairing .wide { margin-bottom:15px }
+[data-standalone] dialog { overscroll-behavior:contain }
+@media (max-width:760px) {
+  [data-standalone] nav #pair { width:auto; padding:0 6px }
+  [data-standalone] nav #pair span { position:static; clip-path:none; width:auto; height:auto; font-size:12px }
+  [data-standalone] nav #pair i { display:none }
+  [data-standalone] input, [data-standalone] select, [data-standalone] textarea { font-size:16px }
+  [data-standalone] header { height:60px }
+  [data-standalone] #finder { min-height:clamp(253px,32svh,348px) }
+  [data-standalone] .glasses { width:min(50%,220px) }
+  [data-standalone] #idle { margin:20px auto 0 }
+  [data-standalone] .chat { min-height:398px }
+}
+@media (max-width:365px) {
+  [data-standalone] nav #pair { width:42px }
+  [data-standalone] nav #pair span { position:absolute; clip-path:inset(100%); width:1px; height:1px }
+  [data-standalone] nav #pair i { display:inline-flex }
+}

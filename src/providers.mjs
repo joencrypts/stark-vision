@@ -1,5 +1,3 @@
-import { Buffer } from 'node:buffer';
-
 const TIMEOUT_MS = 90_000;
 const MAX_REPLY_BYTES = 1024 * 1024;
 const MAX_TOKENS = 4096;
@@ -35,7 +33,7 @@ function lookup(id) {
   return provider;
 }
 
-// Only use endpoints from the gateway's local configuration. In particular,
+// Only use endpoints from the user's active configuration. In particular,
 // never retarget a saved cloud key to a proxy or a different regional service.
 export function validateEndpoint(providerId, baseUrl = '') {
   const preset = lookup(providerId);
@@ -118,7 +116,8 @@ async function readReply(response, signal) {
   const cancel = () => reader.cancel().catch(() => {});
   signal.addEventListener('abort', cancel, { once: true });
   try {
-    const chunks = [];
+    const decoder = new TextDecoder();
+    let text = '';
     let bytes = 0;
     for (;;) {
       signal.throwIfAborted();
@@ -129,9 +128,9 @@ async function readReply(response, signal) {
         cancel();
         throw tooLarge();
       }
-      chunks.push(value);
+      text += decoder.decode(value, { stream: true });
     }
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    return JSON.parse(text + decoder.decode());
   } finally {
     signal.removeEventListener('abort', cancel);
     reader.releaseLock();

@@ -21,3 +21,6 @@ coverage/
 *.ipa
 Local.xcconfig
 .stark-vision/
+
+# Generated static app
+/dist/

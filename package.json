@@ -12,7 +12,9 @@
     "start": "node src/start.mjs",
     "test": "node --test test/*.test.mjs",
     "check": "node --check web/app.js && node --check src/start.mjs && npm test",
-    "test:browser": "node test/browser.mjs"
+    "test:browser": "node test/browser.mjs",
+    "build:pwa": "node scripts/build-pwa.mjs",
+    "test:pwa": "npm run build:pwa && node test/pwa.mjs"
   },
   "dependencies": {
     "eventsource-parser": "3.1.2",
