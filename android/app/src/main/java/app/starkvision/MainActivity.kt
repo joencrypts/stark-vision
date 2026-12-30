@@ -24,6 +24,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import java.io.File
 import java.nio.ByteBuffer
@@ -74,12 +75,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onCreate(state: Bundle?) {
-        super.onCreate(state)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
         profile = runCatching { vault.active() }.getOrNull()
-        window.setDecorFitsSystemWindows(false)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         render()
         glasses = GlassesAdapter(this, { info.text = it }, { data ->
+            glassActions.visibility = View.GONE
             loadPhoto { ImageDecoder.createSource(ByteBuffer.wrap(data)) }
         }, ::preview)
         glasses.handleIntent(intent)
@@ -113,7 +115,7 @@ class MainActivity : ComponentActivity() {
         val top = column.place(stack(true))
         top.place(ImageView(this).apply { setImageResource(R.drawable.mark) }, width = dp(34), height = dp(34))
         top.place(label("Stark Vision", 23, white, true), width = 0, weight = 1f, gap = 10)
-        top.place(action("Settings") { settings() }, width = wrap)
+        controls += top.place(action("Settings") { settings() }, width = wrap)
 
         val finder = column.place(FrameLayout(this).apply {
             background = shape(panel, 22)
@@ -121,8 +123,8 @@ class MainActivity : ComponentActivity() {
         }, 16, height = dp(208))
         empty = stack().apply {
             gravity = Gravity.CENTER
-            place(ImageView(this@MainActivity).apply { setImageResource(R.drawable.mark) },
-                width = dp(44), height = dp(44))
+            place(ImageView(this@MainActivity).apply { setImageResource(R.drawable.landscape) },
+                width = dp(62), height = dp(52))
             place(label("What are you looking at?", 19, white, true), 12, width = wrap)
             place(label("Take a photo or choose one below.", 14, muted), 5, width = wrap)
         }
@@ -143,7 +145,7 @@ class MainActivity : ComponentActivity() {
         }
         source(sources, "Camera") { camera() }
         source(sources, "Photos") {
-            glasses.stop()
+            stopPreview()
             launchExternal { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
         }
         source(sources, "Glasses") {
@@ -156,10 +158,7 @@ class MainActivity : ComponentActivity() {
         }
         glassActions = column.place(stack(true), 8).apply { visibility = View.GONE }
         source(glassActions, "Capture frame") { glasses.capture() }
-        glassActions.place(action("Stop preview") {
-            glasses.stop()
-            glassActions.visibility = View.GONE
-        }, width = 0, weight = 1f, gap = 8)
+        glassActions.place(action("Stop preview") { stopPreview() }, width = 0, weight = 1f, gap = 8)
 
         val selectors = column.place(stack(true), 21)
         for (item in Mode.entries) {
@@ -201,11 +200,18 @@ class MainActivity : ComponentActivity() {
 
     private fun settings() {
         speaker?.stop()
-        glasses.stop()
-        glassActions.visibility = View.GONE
+        stopPreview()
         connections(vault, profile) {
             profile = it
             resetChat()
+        }
+    }
+
+    private fun stopPreview() {
+        if (glassActions.visibility == View.VISIBLE) {
+            glassActions.visibility = View.GONE
+            glasses.stop()
+            refresh()
         }
     }
 
@@ -257,7 +263,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun camera() {
-        glasses.stop()
+        stopPreview()
         launchExternal {
             captureFile.parentFile?.mkdirs()
             captureFile.delete()
@@ -302,6 +308,10 @@ class MainActivity : ComponentActivity() {
             return
         }
         val current = profile ?: return settings()
+        if (glassActions.visibility == View.VISIBLE) {
+            info.text = "Capture a frame or stop the preview before sending."
+            return
+        }
         val question = prompt.text.toString().trim()
         val selected = mode
         val image = photo?.jpeg

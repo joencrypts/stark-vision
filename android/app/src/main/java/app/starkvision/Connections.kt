@@ -20,7 +20,6 @@ internal fun Activity.connections(vault: Vault, current: Profile?, apply: (Profi
     dialog.window?.apply {
         setBackgroundDrawable(ColorDrawable(panel))
         addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     }
     val column = stack().apply {
         setPadding(dp(20), dp(22), dp(20), dp(22))

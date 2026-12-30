@@ -20,12 +20,14 @@ import com.meta.wearable.dat.camera.Camera
 import com.meta.wearable.dat.camera.addCamera
 import com.meta.wearable.dat.camera.types.PhotoData
 import com.meta.wearable.dat.camera.types.StreamConfiguration
+import com.meta.wearable.dat.camera.types.StreamError
 import com.meta.wearable.dat.camera.types.StreamState
 import com.meta.wearable.dat.camera.types.VideoFrame
 import com.meta.wearable.dat.camera.types.VideoQuality
 import com.meta.wearable.dat.core.Wearables
 import com.meta.wearable.dat.core.selectors.AutoDeviceSelector
 import com.meta.wearable.dat.core.session.DeviceSessionState
+import com.meta.wearable.dat.core.types.DeviceSessionError
 import com.meta.wearable.dat.core.types.Permission
 import com.meta.wearable.dat.core.types.PermissionStatus
 import com.meta.wearable.dat.core.types.RegistrationState
@@ -43,6 +45,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** One foreground session. Only an explicit capture sends a JPEG to the app. */
 class GlassesAdapter(
@@ -119,27 +122,40 @@ class GlassesAdapter(
             initialized = true
         }
         onStatus("Checking Meta AI registration…")
-        withTimeout(120_000) {
-            val state = Wearables.registrationState.first { it != RegistrationState.UNAVAILABLE }
-            if (state != RegistrationState.REGISTERED) {
+        val state = withTimeoutOrNull(12_000) {
+            Wearables.registrationState.first {
+                it != RegistrationState.UNAVAILABLE && it != RegistrationState.UNREGISTERING
+            }
+        } ?: throw GlassesError("Check that Meta AI is installed, updated and connected to your glasses.")
+        if (state != RegistrationState.REGISTERED) {
+            withTimeout(120_000) {
                 val errors = launch(start = CoroutineStart.UNDISPATCHED) {
                     Wearables.registrationErrorStream.collect {
-                        throw GlassesError("Meta AI registration failed. Check Developer Mode or the app registration.")
+                        throw GlassesError(it.getLocalizedDescription(activity))
                     }
                 }
                 try {
                     onStatus("Finish registering Stark Vision in Meta AI.")
-                    if (state == RegistrationState.AVAILABLE) {
-                        activity.lifecycle.withResumed { Wearables.startRegistration(activity) }
+                    activity.lifecycle.withResumed {
+                        if (Wearables.registrationState.value == RegistrationState.AVAILABLE) {
+                            Wearables.startRegistration(activity)
+                        }
                     }
-                    Wearables.registrationState.first { it == RegistrationState.REGISTERED }
+                    var registering = state == RegistrationState.REGISTERING
+                    Wearables.registrationState.first {
+                        if (it == RegistrationState.REGISTERING) registering = true
+                        if (registering && it == RegistrationState.AVAILABLE) {
+                            throw GlassesError("Registration cancelled. Tap Glasses to try again.")
+                        }
+                        it == RegistrationState.REGISTERED
+                    }
                 } finally {
                     errors.cancel()
                 }
             }
         }
 
-        val status = Wearables.checkPermissionStatus(Permission.CAMERA).fold(
+        val status = withTimeout(15_000) { Wearables.checkPermissionStatus(Permission.CAMERA) }.fold(
             onSuccess = { it },
             onFailure = { error, _ -> throw GlassesError(error.description) },
         )
@@ -174,7 +190,12 @@ class GlassesAdapter(
                 }
             }
             launch(start = CoroutineStart.UNDISPATCHED) {
-                session.errors.collect { throw GlassesError(it.getLocalizedDescription(activity)) }
+                session.errors.collect {
+                    // This compatibility advisory still allows a session on the paired device.
+                    val message = it.getLocalizedDescription(activity)
+                    if (it == DeviceSessionError.DWA_OUT_OF_STU_RANGE) onStatus(message)
+                    else throw GlassesError(message)
+                }
             }
             launch(start = CoroutineStart.UNDISPATCHED) {
                 session.state.collect { state ->
@@ -231,7 +252,9 @@ class GlassesAdapter(
         }
         launch(start = CoroutineStart.UNDISPATCHED) {
             stream.errorStream.collect { error ->
-                onStatus(error.getLocalizedDescription(activity))
+                val message = error.getLocalizedDescription(activity)
+                if (error == StreamError.CRITICAL_STREAM_ERROR) throw GlassesError(message)
+                onStatus(message)
             }
         }
         launch(Dispatchers.Default) {
@@ -264,7 +287,11 @@ class GlassesAdapter(
                     )
                 }
                 val bytes = withContext(Dispatchers.Default) { photoJpeg(photo) }
-                if (stream === camera?.stream && connection?.isActive == true) onFrame(bytes)
+                if (stream === camera?.stream && connection?.isActive == true) {
+                    // The attachment replaces the live view. Never leave an invisible preview running.
+                    stop()
+                    onFrame(bytes)
+                }
             } catch (_: TimeoutCancellationException) {
                 onStatus("Photo capture timed out. Try again.")
             } catch (error: CancellationException) {
@@ -343,7 +370,7 @@ private fun photoJpeg(photo: PhotoData): ByteArray {
             requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options))
         }
     }
-    val scale = (1600f / maxOf(bitmap.width, bitmap.height)).coerceAtMost(1f)
+    val scale = (1536f / maxOf(bitmap.width, bitmap.height)).coerceAtMost(1f)
     transform.postScale(scale, scale)
     val upright = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, transform, true)
     val output = ByteArrayOutputStream()
