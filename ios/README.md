@@ -48,4 +48,4 @@ xcodebuild -project ios/StarkVision.xcodeproj -scheme StarkVision \
 
 For device verification, pair and refresh, send text, test each camera with a removable frame, deny permission once, background the app and confirm capture stops. Verify dictation stays in the composer, speech stops on demand, follow-ups keep context, and clearing removes the conversation. Confirm an invalid token and a changed desktop model produce recoverable errors.
 
-The development host had Swift command-line tools only. The unsigned iOS build, provisioning, Bluetooth handoff, real camera frames, audio routing and end-to-end device flows remain unverified.
+The [hosted simulator check](https://github.com/joencrypts/stark-vision/actions/workflows/checks.yml) builds without signing. Provisioning, Bluetooth handoff, real camera frames and audio routing still need physical-device verification.

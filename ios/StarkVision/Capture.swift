@@ -145,7 +145,8 @@ final class Capture: ObservableObject {
         message = nil
         active = true
         let id = generation
-        startup = Task {
+        startup = Task { [weak self] in
+            guard let self else { return }
             if source == .phone {
                 let allowed = await AVCaptureDevice.requestAccess(for: .video)
                 guard generation == id else { return }

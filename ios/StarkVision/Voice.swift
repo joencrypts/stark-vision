@@ -1,6 +1,7 @@
 import AVFoundation
 import Combine
 import Speech
+import os
 
 @MainActor
 final class Voice: ObservableObject {
@@ -12,7 +13,7 @@ final class Voice: ObservableObject {
     private let engine = AVAudioEngine()
     private var recognition: SFSpeechRecognitionTask?
     private var recognizer: SFSpeechRecognizer?
-    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var audioSink: OSAllocatedUnfairLock<SFSpeechAudioBufferRecognitionRequest?>?
     private var hasTap = false
     private var generation = UUID()
 
@@ -24,11 +25,11 @@ final class Voice: ObservableObject {
         preparing = true
         error = nil
         let key = generation
-        Task {
+        Task { [weak self] in
             let status: SFSpeechRecognizerAuthorizationStatus = await withCheckedContinuation { continuation in
                 SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
             }
-            guard generation == key else { return }
+            guard let self, generation == key else { return }
             guard status == .authorized else { fail("Allow Speech Recognition in Settings."); return }
             guard let recognizer = SFSpeechRecognizer(locale: .current), recognizer.supportsOnDeviceRecognition,
                   recognizer.isAvailable else {
@@ -41,7 +42,7 @@ final class Voice: ObservableObject {
 
             do {
                 let audio = AVAudioSession.sharedInstance()
-                try audio.setCategory(.playAndRecord, mode: .measurement, options: [.allowBluetooth, .defaultToSpeaker])
+                try audio.setCategory(.playAndRecord, mode: .measurement, options: [.allowBluetoothHFP, .defaultToSpeaker])
                 try audio.setActive(true)
                 let input = engine.inputNode
                 let format = input.outputFormat(forBus: 0)
@@ -51,10 +52,13 @@ final class Voice: ObservableObject {
                 let request = SFSpeechAudioBufferRecognitionRequest()
                 request.requiresOnDeviceRecognition = true
                 request.shouldReportPartialResults = true
-                self.request = request
+                // Each tap owns a separate sink. A late buffer cannot reach a new session or
+                // race endAudio(), and the audio callback never waits for the main actor.
+                let sink = OSAllocatedUnfairLock<SFSpeechAudioBufferRecognitionRequest?>(uncheckedState: request)
+                audioSink = sink
                 self.recognizer = recognizer
                 input.installTap(onBus: 0, bufferSize: 1024, format: format) { @Sendable buffer, _ in
-                    request.append(buffer)
+                    _ = sink.withLockIfAvailableUnchecked { $0?.append(buffer) }
                 }
                 hasTap = true
                 engine.prepare()
@@ -105,8 +109,11 @@ final class Voice: ObservableObject {
             engine.inputNode.removeTap(onBus: 0)
             hasTap = false
         }
-        request?.endAudio()
-        request = nil
+        audioSink?.withLockUnchecked { request in
+            request?.endAudio()
+            request = nil
+        }
+        audioSink = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
