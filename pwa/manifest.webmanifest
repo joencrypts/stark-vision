@@ -2,7 +2,6 @@
   "name": "Stark Vision",
   "short_name": "Stark Vision",
   "description": "Use your camera or a photo to ask questions, read text and translate with your own vision model.",
-  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

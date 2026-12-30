@@ -55,6 +55,18 @@ try {
   const connect = page.locator('#provider:text("Connect a model")');
   await connect.waitFor();
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  // Manifest IDs resolve from the origin. Let the subdirectory start URL
+  // supply the ID so installations cannot collide with other hosted projects.
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send('Page.enable');
+  const { manifest, errors } = await devtools.send('Page.getAppManifest');
+  assert.deepEqual(errors, []);
+  assert.equal(manifest.id, origin + mount);
+  assert.equal(manifest.scope, origin + mount);
+  assert.equal(manifest.startUrl, origin + mount);
+  const { installabilityErrors } = await devtools.send('Page.getInstallabilityErrors');
+  assert.deepEqual(installabilityErrors, []);
+  await devtools.detach();
   for (const width of [320, 360, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 812 });
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Overflow at ' + width);
