@@ -20,9 +20,14 @@ self.addEventListener('activate', event => {
 });
 self.addEventListener('fetch', event => {
   const request = event.request;
-  if (request.method !== 'GET' || !assets.has(request.url) || request.headers.has('authorization')) return;
+  if (request.method !== 'GET' || request.headers.has('authorization')) return;
+  // WebKit can include the launcher shortcut fragment on navigation. It
+  // identifies an in-page panel, never a separate shell or cache entry.
+  const url = new URL(request.url);
+  url.hash = '';
+  if (!assets.has(url.href)) return;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
-    return await cache.match(request.url) || fetch(request);
+    return await cache.match(url.href) || fetch(request);
   })());
 });

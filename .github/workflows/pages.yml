@@ -37,8 +37,8 @@ jobs:
           node-version: '24.x'
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npx --no-install playwright install --with-deps chromium --only-shell
-      - run: npm run test:pwa
+      - run: npx --no-install playwright install --with-deps chromium webkit --only-shell
+      - run: npm run test:pwa -- --webkit
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:

@@ -5,7 +5,7 @@ import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname } from 'node:path';
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 
 const mime = {
   '.html': 'text/html', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png',
@@ -33,7 +33,10 @@ const origin = 'http://127.0.0.1:' + server.address().port;
 const requests = [];
 let browser;
 try {
-  browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  browser = await chromium.launch({ args: [
+    '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream',
+    '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+  ] });
   const page = await browser.newPage({ permissions: ['camera'], viewport: { width: 390, height: 844 } });
   page.on('pageerror', error => unexpected.push(error.message));
   page.setDefaultTimeout(7500);
@@ -161,7 +164,56 @@ try {
   assert.equal(requests.length, 4);
   assert.deepEqual(unexpected, []);
   console.log('Static app passed camera, provider, key isolation, mobile layout and offline checks.');
+
+  if (process.argv.includes('--webkit')) {
+    await browser.close();
+    browser = await webkit.launch();
+    const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    phone.setDefaultTimeout(10000);
+    phone.on('pageerror', e => unexpected.push(e.message));
+    await phone.addInitScript(() => {
+      // Stub the provider at fetch, before a service worker can handle it.
+      const original = window.fetch.bind(window);
+      window.sent = [];
+      window.fetch = async (target, options = {}) => {
+        if (options.method !== 'POST') return original(target, options);
+        window.sent.push({ url: String(target), jpeg: options.body.includes('data:image/jpeg;base64,') });
+        return Response.json({ choices: [{ message: { content: 'WebKit photo test' } }] });
+      };
+    });
+    await phone.goto(origin + mount + '#settings');
+    await phone.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await phone.fill('#key', 'synthetic-only');
+    await phone.click('#save');
+    await phone.setInputFiles('#file', 'pwa/icons/mark-512.png');
+    await phone.locator('#photo').waitFor();
+    assert.deepEqual(await phone.evaluate(() => window.sent), []);
+    await phone.click('[data-mode=read]');
+    await phone.locator('.assistant span:text("WebKit photo test")').waitFor();
+    assert.deepEqual(await phone.evaluate(() => window.sent), [
+      { url: 'https://api.openai.com/v1/chat/completions', jpeg: true },
+    ]);
+
+    // Remove the static HTTP server completely to test cold offline navigation.
+    server.close();
+    server.closeAllConnections();
+    for (const hash of ['#settings', '#glasses', '']) {
+      await phone.goto('about:blank');
+      await phone.goto(origin + mount + hash);
+      await phone.locator('#modelId:text("Add your own API key")').waitFor();
+      if (hash === '#glasses') {
+        await phone.locator('#pairing a[href$="#native-apps"]').waitFor();
+      } else {
+        if (!hash) await phone.click('#model');
+        await phone.locator('#key').waitFor();
+        assert.equal(await phone.inputValue('#key'), '');
+        assert.equal(await phone.locator('#forget').isVisible(), false);
+      }
+    }
+    assert.deepEqual(unexpected, []);
+    console.log('WebKit passed photo input, key clearing and offline launch from both shortcuts.');
+  }
 } finally {
   await browser?.close();
-  server.close();
+  if (server.listening) server.close();
 }

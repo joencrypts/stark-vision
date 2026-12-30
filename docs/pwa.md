@@ -29,4 +29,4 @@ The selected provider receives your key, the current prompt, up to six recent te
 
 With Node.js 22.13 or newer, run `npm run build:pwa` in the project root. Host only `dist/pwa/` at an HTTPS directory ending in a slash. Serve JavaScript modules including .mjs as JavaScript. Keep the service worker at the app's own directory scope. Do not publish a key, .env file or the gateway.
 
-Run `npm run test:pwa` after installing the [test dependencies](../CONTRIBUTING.md#run-the-checks). The test builds the static site, mounts it in a subdirectory and uses a synthetic camera and intercepted requests. The [deployment workflow](../.github/workflows/pages.yml) publishes only the tested static output from the main branch.
+Run `npm run test:pwa -- --webkit` after installing the [test dependencies](../CONTRIBUTING.md#run-the-checks). The test builds the static site, mounts it in a subdirectory and uses a synthetic camera and intercepted requests. The WebKit check shuts down the static server and reopens the app from both launcher shortcuts. The [deployment workflow](../.github/workflows/pages.yml) publishes only the tested static output from the main branch.

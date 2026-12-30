@@ -9,9 +9,9 @@ Install Node.js 22.13 or newer. From the project root, run
 ```sh
 npm ci --ignore-scripts
 npm run check
-npx playwright install chromium
+npx playwright install chromium webkit
 npm run test:browser
-npm run test:pwa
+npm run test:pwa -- --webkit
 ```
 
 Unit and integration tests use mock providers and loopback HTTP. Browser checks use a synthetic camera and never upload a frame to an external provider. No account is required. To verify actual model behavior, use your own local model and an image of a printed word and a colored shape. Try reading it, describing it and asking a follow-up after closing the image.
