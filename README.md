@@ -1,40 +1,42 @@
 # Stark Vision
 
-Read a sign, translate a menu or ask a follow-up about a photo. Use your own AI provider on iPhone, Android or the web. **You can send questions straight from your phone without running a computer or a Stark Vision server.**
+Ask a vision model about what you see through your smart glasses. Read a sign, translate a menu or describe a scene. **The camera is on your glasses.** Your iPhone or Android companion handles permissions, shows the preview and sends one still to your chosen model. You can listen to the answer on your glasses. No computer needs to stay running.
 
-[**Open Stark Vision**](https://joencrypts.github.io/stark-vision/) · [Install the web app](docs/pwa.md) · [Android](android/README.md) · [iPhone](ios/README.md) · [Models and keys](docs/providers.md)
+[**Set up Ray-Ban Meta on iPhone**](ios/README.md#first-use-with-ray-ban-meta) · [**Connect Meta glasses on Android**](android/META.md) · [Models and keys](docs/providers.md)
 
-<p>
-  <img src="docs/android.png" width="246" alt="Android app with Camera, Photos and Glasses options">
-  <img src="docs/pwa.png" width="246" alt="Stark Vision on a phone showing the camera, image picker and question shortcuts">
-  <img src="docs/setup.png" width="246" alt="Connection settings with a provider selector, vision model and empty key field">
-</p>
+## Connect Meta glasses
 
-## Start on your phone
+1. **Pair in Meta AI.** Update the app and glasses, enable Bluetooth and put on your glasses. Development builds require a [verified Meta developer account](https://developers.meta.com/blog/submissions-open-ai-glasses/). In the Meta AI app, open **Settings → App Info**, tap the app version number five times and choose **Enable**. [Check verification](https://wearables.developer.meta.com/docs/develop/verification) if the option is missing.
+2. **Install the native companion.** On [iPhone](ios/README.md#build-the-app), use the Debug build with your Apple Personal Team. It uses Bluetooth Classic for personal testing. On [Android](android/README.md), install the debug APK. See [builds and requirements](#native-apps) below.
+3. **Approve Stark Vision.** Choose **Connect in Meta AI** on iPhone or **Connect glasses** on Android. Return after registration. Start the glasses preview and approve glasses camera access when asked. Preview works before you enter a model key.
+4. **Choose a model.** On iPhone, use **Choose provider → Direct**. On Android, open **Settings**. Select OpenAI, OpenRouter, Claude, Gemini, Grok, GLM or your own OpenAI-compatible HTTPS endpoint. Enter your vision model and its API key on the device.
+5. **Look at something and ask.** Choose **Read**, **Describe**, **Translate** or **Ask**. Capture a frame, check it, then send. The separate **Capture and send** action sends one frame immediately. Both stop the preview. To listen on the glasses, choose them as your Bluetooth audio output and enable spoken replies.
 
-1. Open [the web app](https://joencrypts.github.io/stark-vision/). To install, choose **Share → Add to Home Screen** in Safari on iPhone or **Install app** in Chrome on Android.
-2. Tap **Connect a model**. Choose OpenAI, OpenRouter, Claude, Gemini, Grok, GLM or a trusted OpenAI-compatible HTTPS endpoint. Select a model with image input and enter your provider key. Review API charges before sending.
-3. Choose **Use camera** or **Open image**. Ask a question and send it, or use a shortcut such as **Read the text**. A shortcut sends immediately when an image and a connection are ready. Each browser message includes one frame while the image or camera is open. Close the view for a text-only follow-up.
-
-The browser keeps keys in this tab's memory. Reloading clears them. The app can reopen offline, but hosted models need internet access. Some providers, particularly GLM and Grok endpoints, may block cross-origin browser requests. Use the native apps for those services.
+Try covering the phone lens and looking at a printed word through the glasses. The preview should still show the word. If you lose the glasses connection, the preview stops. Use **Use iPhone camera instead** or **Phone fallback** only if you want to switch.
 
 ## Native apps
 
-| Platform | Camera options | Where the key lives | Get started |
+| Companion | Live glasses connection | Local key storage | Install |
 | --- | --- | --- | --- |
-| Android 12+ | Phone camera, photos and compatible Meta glasses | Encrypted with Android Keystore | [Android setup](android/README.md) · [Debug builds](https://github.com/joencrypts/stark-vision/actions/workflows/android.yml) |
-| iOS 17.2+ | iPhone camera and compatible Meta glasses | Device-only iOS Keychain | [Sign and run with Xcode](ios/README.md#build-the-app) · [Simulator builds](https://github.com/joencrypts/stark-vision/actions/workflows/ios.yml) |
-| [Installable web app](https://joencrypts.github.io/stark-vision/) | Browser cameras and imported photos, including photos saved from Meta AI | Memory until the tab reloads or closes | [Installation and troubleshooting](docs/pwa.md) |
+| iOS 17.2+ | Meta Wearables DAT, Bluetooth Classic in Debug and Wi-Fi in Release | Device-only iOS Keychain | [Sign and run with Xcode](ios/README.md#build-the-app) |
+| Android 12+ | Meta Wearables DAT | Android Keystore protects the encrypted profile | [Build](android/README.md#build-and-test) · [Debug builds](https://github.com/joencrypts/stark-vision/actions/workflows/android.yml) |
 
-These native builds are for development. For Android, download **StarkVision-Android-debug** from a successful run while signed into GitHub, extract it, verify the SHA-256 file and open the APK. Each CI build may have a different debug signing key. An iPhone needs a signed device build. The simulator archive cannot be installed on a phone. There is no App Store or Play Store release yet.
+These are development builds. A real iPhone needs a signed device build. The [simulator archive](https://github.com/joencrypts/stark-vision/actions/workflows/ios.yml) only runs in Simulator. For Android, download **StarkVision-Android-debug** from a successful run while signed into GitHub, extract it, verify the SHA-256 file and open the APK. Each CI build may have a different debug signing key.
 
-### Connect Meta glasses
+[Meta's SDK](https://developers.meta.com/wearables/device-access-toolkit/) handles compatible models, registration and permissions. [Personal Bluetooth testing](https://github.com/meta/meta-wearables-dat-ios/issues/276) has lower bandwidth than the Wi-Fi build. This project has no store listing or public Meta approval. The phone must run the companion for a live preview on standard Ray-Ban Meta glasses. It does not replace the built-in wake word.
 
-1. Pair compatible glasses in the Meta AI app, update the firmware and enable Bluetooth. The included development builds require a [verified Meta developer account and Developer Mode](https://developers.meta.com/blog/submissions-open-ai-glasses/). An integration for general users requires Meta review.
-2. In [Android](android/META.md), choose **Settings** to add your provider, then tap **Glasses**. In [iOS](ios/README.md#connect-ray-ban-meta-glasses), choose **Direct** for the provider and **Ray-Ban Meta → Connect in Meta AI** for the camera.
-3. Approve access in Meta AI, start preview and grant the glasses camera permission. Tap **Capture frame** on Android or **Use frame** on iPhone. Check the image before tapping Send. Preview stays on the phone and glasses. The model receives only the frame you send and the conversation text.
+## Other glasses and the web app
 
-Live access uses [Meta's native SDKs](https://developers.meta.com/wearables/device-access-toolkit/). In the web app, import a photo from Meta AI into your phone library and choose **Open image**. You can use the phone camera and model providers without a Meta account.
+The [web app](https://joencrypts.github.io/stark-vision/) supports imported glasses photos and cameras the browser exposes by name. Open **Set up glasses** to pick an available camera. For a photo saved from your glasses' companion app, choose **Import photo**. A phone browser cannot pair with Ray-Ban Meta through the native SDK. Other glasses with proprietary camera protocols need a compatible integration.
+
+<p>
+  <img src="docs/pwa.png" width="246" alt="Web app for importing a glasses photo and asking a vision model">
+  <img src="docs/setup.png" width="246" alt="Set up glasses with native app links and an explicit browser camera picker">
+</p>
+
+For eligible display glasses with a browser, try the [experimental glasses view](https://joencrypts.github.io/stark-vision/display.html) on the glasses themselves. Its camera control always refers to the device running the page. [Setup and compatibility](docs/pwa.md) covers Developer Mode and browser restrictions.
+
+The web app keeps keys in this tab's memory. Reloading clears them. Hosted models need internet access. Some providers may block browser requests. Use the native apps for those services.
 
 ## Optional desktop gateway
 
@@ -72,7 +74,7 @@ npm start -- --cert fullchain.pem --key private-key.pem
 
 The device endpoint uses port 8788. The desktop stays on port 8787. For temporary testing on a private, trusted network, `npm start -- --lan` exposes the device API on port 8787 over **unencrypted HTTP**. Anyone monitoring that network could read the pairing token, messages and images. Never forward these ports to the internet.
 
-On the computer, open **Pair device** to reveal the address and token. Enter both under **Desktop** in the iPhone app. Keep the computer awake with the gateway running. The app attaches a frame only when you tap **Use frame**, then waits for Send.
+On the computer, open **Pair device** to reveal the address and token. Enter both under **Desktop** in the iPhone app. Keep the computer awake with the gateway running. Tap **Capture frame** to review before sending or **Capture and send** to send immediately.
 
 ## Data and control
 

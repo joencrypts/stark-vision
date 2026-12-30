@@ -1,16 +1,21 @@
 # Stark Vision for Android
 
-Stark Vision runs on Android 12 and newer. It sends questions and selected photos from the phone directly to the model service you choose. It works without a desktop gateway or paired glasses.
+Use your Meta glasses as the camera. The Android 12+ companion manages pairing, shows the preview and contacts your chosen model directly. It runs without a computer. The phone camera stays off unless you select it under **Phone fallback**.
 
-## Try it on your phone
+## Start with your glasses
 
-1. Install a debug APK built from a trusted checkout, or download **StarkVision-Android-debug** from a successful [Android workflow](https://github.com/joencrypts/stark-vision/actions/workflows/android.yml). Extract the archive and check the APK against its SHA-256 file. This is a development build. Different build machines can use different debug signing keys.
-2. Open **Settings**. Choose OpenAI, OpenRouter, Anthropic Claude, Google Gemini, xAI Grok, Z.AI GLM, Zhipu GLM (China) or an OpenAI-compatible HTTPS service. Enter a vision model ID and your own API key. Check your account's access and charges before sending anything. See the [provider catalog](../docs/providers.md#hosted-apis) for model IDs and regional endpoints.
-3. Choose **Camera** to open the phone's camera app or **Photos** to select an image. Review the attachment. Select **Ask**, **Describe**, **Read** or **Translate**. For translation, enter the target language. You can also use **Ask** for a text-only follow-up.
-4. Tap **Send** to share the selected photo and question with the displayed service. **Cancel** stops waiting for a response. The provider may already have received the request.
-5. Use **Read aloud** for audio playback or **New chat** to clear previous turns. **Dictate** fills the text field using the installed speech recognizer. Review the transcription before sending.
+1. Pair your supported glasses in [Meta AI](https://play.google.com/store/apps/details?id=com.facebook.stella) and update their firmware. A development build requires a verified Meta developer account and Developer Mode. Check [Meta setup](META.md) first.
+2. Install a debug APK built from a trusted checkout, or download **StarkVision-Android-debug** from a successful [Android workflow](https://github.com/joencrypts/stark-vision/actions/workflows/android.yml). Extract the archive and check the APK against its SHA-256 file. Different build machines can use different debug signing keys.
+3. In **Settings**, choose OpenAI, OpenRouter, Claude, Gemini, Grok, Z.AI GLM, Zhipu GLM (China) or an OpenAI-compatible HTTPS service. Enter your vision model ID and your own API key. Check your account’s access and charges before sending. See the [provider catalog](../docs/providers.md#hosted-apis).
+4. Wear your glasses. Tap **Connect glasses** and approve Nearby devices and the Meta AI prompts. The preview stays local. **Setup guide** opens Meta AI or Android app settings for troubleshooting.
+5. Choose **Ask**, **Describe**, **Read** or **Translate**. To review a still first, tap **Capture frame**. Check the image, add a question or target language and tap **Send**. **Remove photo** discards it. To ask immediately, choose **Capture & send** during a live preview. That shares one new glasses photo and the current prompt with the displayed provider. Both actions end the preview.
+6. Ask text-only follow-ups in **Ask** mode or reconnect to take another photo. **Cancel** stops waiting for a response. The provider may already have received the request. **New chat** clears prior turns.
 
-**Glasses** starts the Meta connection flow. Use **Capture frame** to select one photo. Capturing ends the preview. The selected frame stays on the phone until you tap Send. Meta requires a compatible device and account. Developer Mode requires developer verification. Follow the [glasses setup guide](META.md) before testing.
+## Voice and fallback
+
+- **Dictate** fills the prompt before connecting or after capture. Review your words before sending. Android selects the recognizer and microphone. Dictation is disabled during a live preview because switching apps stops capture.
+- Select your glasses as Android’s media output, then enable **Speak replies** to hear new answers while the app is in the foreground. **Read aloud** plays the last response manually. **Stop** interrupts playback. Android may route audio to the phone if Bluetooth changes. Removing an audio output disables automatic speech.
+- If the glasses are unavailable, select **Phone fallback** and choose **Phone camera** or **Choose a saved photo**. This applies to one image. After sending or removing it, **Connect glasses** is the primary action again.
 
 ## Data handling
 
@@ -31,11 +36,11 @@ cd android
 
 The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The app targets API 36 with a minimum of 31. The optional Meta settings default to Developer Mode placeholders. Release signing and store submission are separate steps.
 
-The JVM tests exercise all eight provider formats, endpoint restrictions, key isolation, bounded text history, image size checks and response parsing using synthetic data. They make no model requests. Run them without an Android device or SDK using `./gradlew --configure-on-demand :inference:test`.
+The app unit tests check streaming and capture transitions, one-shot consent, interruption, disconnection and preview pixel conversion. The provider JVM tests exercise all eight provider formats, endpoint restrictions, key isolation, bounded text history, image size checks and response parsing using synthetic data. They make no model requests. Run the provider tests without an Android device or SDK using `./gradlew --configure-on-demand :inference:test`.
 
 ### Device checks
 
-- Cancel camera capture and photo selection. Confirm no request starts. Select a rotated photo and check orientation, then remove it.
+- Deny Nearby devices. Confirm **Retry connection** appears and the phone camera stays off. Choose **Phone fallback**, then cancel camera capture and photo selection. Confirm no request starts. Select a rotated photo and check orientation, then remove it.
 - Dictate a prompt, correct it and send it with a non-sensitive test image. Check that the next turn contains only text. Try stopping speech and cancelling a slow request.
 - Switch providers and verify the previous conversation is gone. Edit a custom API root and confirm the old key is cleared.
-- For glasses, verify preview, capture, stopping, permission denial and reconnecting on physical hardware with Meta AI.
+- Use the [glasses checklist](META.md#device-checks-before-release) to verify capture, teardown and speech on physical hardware.

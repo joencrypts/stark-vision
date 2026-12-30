@@ -21,7 +21,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Preview your rear camera and choose an image to attach to a message.</string>
+	<string>Preview this iPhone’s rear camera when you choose it as a fallback for your glasses.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Record speech while you dictate your message.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
@@ -29,25 +29,13 @@
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Reach your paired desktop gateway and receive the camera preview from your glasses.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Connect to your Meta glasses when you select them as a camera.</string>
+	<string>Find your Meta glasses and connect to their camera when you start a preview.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>Connect to Meta glasses for camera preview.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_bonjour._tcp</string>
 	</array>
-	<key>NSAccessorySetupKitSupports</key>
-	<array>
-		<string>WiFi</string>
-	</array>
-	<key>WiFiAwareServices</key>
-	<dict>
-		<key>_meta-datax._tcp</key>
-		<dict>
-			<key>Subscribable</key>
-			<dict/>
-		</dict>
-	</dict>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

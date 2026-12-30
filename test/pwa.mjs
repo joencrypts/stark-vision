@@ -54,6 +54,15 @@ try {
       content: [{ type: 'text', text: 'Claude response' }],
     } });
   });
+  await page.addInitScript(() => {
+    const devices = navigator.mediaDevices;
+    const open = devices.getUserMedia.bind(devices);
+    window.captureRequests = [];
+    devices.getUserMedia = constraints => {
+      window.captureRequests.push(constraints);
+      return open(constraints);
+    };
+  });
   await page.goto(origin + mount);
   const connect = page.locator('#provider:text("Connect a model")');
   await connect.waitFor();
@@ -76,10 +85,18 @@ try {
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.click('#pair');
-  await page.locator('#pairing a[href$="#native-apps"]').waitFor();
+  await page.locator('#title:text("Install web app")').waitFor();
   await page.click('#close');
+  await page.click('#glasses');
+  await page.locator('#sources a[href="./display.html"]').waitFor();
+  await page.locator('#sources a[href$="android/META.md"]').waitFor();
+  await page.locator('#sources a[href$="ios/README.md"]').waitFor();
+  assert(await page.isDisabled('#start'));
+  await page.selectOption('#swap', { label: 'Default camera on this device' });
+  assert.deepEqual(await page.evaluate(() => window.captureRequests), []);
   await page.click('#start');
   await page.waitForFunction(() => document.querySelector('#camera').videoWidth > 0);
+  assert.deepEqual(await page.evaluate(() => window.captureRequests), [{ audio: false, video: true }]);
   await page.click('#freeze');
   await page.locator('#photo').waitFor();
   await page.fill('#question', 'Read this sign');
@@ -185,7 +202,9 @@ try {
     await phone.waitForFunction(() => !!navigator.serviceWorker.controller);
     await phone.fill('#key', 'synthetic-only');
     await phone.click('#save');
-    await phone.setInputFiles('#file', 'pwa/icons/mark-512.png');
+    const [chooser] = await Promise.all([phone.waitForEvent('filechooser'), phone.click('#upload')]);
+    assert.equal(await chooser.element().getAttribute('capture'), null, 'Import should open a picker, not require live capture');
+    await chooser.setFiles('pwa/icons/mark-512.png');
     await phone.locator('#photo').waitFor();
     assert.deepEqual(await phone.evaluate(() => window.sent), []);
     await phone.click('[data-mode=read]');
@@ -202,7 +221,8 @@ try {
       await phone.goto(origin + mount + hash);
       await phone.locator('#modelId:text("Add your own API key")').waitFor();
       if (hash === '#glasses') {
-        await phone.locator('#pairing a[href$="#native-apps"]').waitFor();
+        await phone.locator('#sources a[href$="ios/README.md"]').waitFor();
+        assert(await phone.isDisabled('#start'));
       } else {
         if (!hash) await phone.click('#model');
         await phone.locator('#key').waitFor();

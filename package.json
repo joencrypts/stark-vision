@@ -2,7 +2,7 @@
   "name": "stark-vision",
   "version": "0.1.0",
   "private": true,
-  "description": "A personal vision assistant for smart glasses, phones and webcams.",
+  "description": "Ask a vision model about a frame from your smart glasses.",
   "type": "module",
   "license": "MIT",
   "engines": {

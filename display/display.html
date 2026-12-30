@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="mrbd-web-app-capable" content="yes">
+  <meta name="description" content="Experimental Stark Vision view for display glasses. Review one frame before asking your own vision model.">
+  <meta name="theme-color" content="#000000">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self'; media-src 'self' blob:; connect-src 'self' https:">
+  <title>Stark Vision · Display</title>
+  <link rel="icon" href="./mark.svg">
+  <link rel="stylesheet" href="./display.css">
+  <script type="module" src="./display.js"></script>
+</head>
+<body>
+  <header>
+    <img src="./mark.svg" alt="" width="34" height="34">
+    <strong>Stark Vision</strong>
+    <span id="status" role="status">Display trial</span>
+  </header>
+  <p id="error" role="alert" hidden></p>
+  <main>
+    <section id="home">
+      <h1>Display glasses</h1>
+      <p>Start the camera on your glasses. On a phone or computer, this uses that device’s camera instead.</p>
+      <p>Silent preview stays here. Only Send shares a photo.</p>
+      <p class="target" id="destination"></p>
+      <button id="settings">Set up model</button>
+      <button id="start">Start camera</button>
+      <div class="row">
+        <a href="./#glasses">Meta pairing guide</a>
+        <button id="forget" hidden>Clear keys</button>
+      </div>
+    </section>
+    <section id="setup" hidden>
+      <h1>Model setup</h1>
+      <button id="provider" class="cycle"></button>
+      <label id="server" hidden>HTTPS API base<input id="base" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="1024"></label>
+      <p id="host" class="target"></p>
+      <label>Vision model<input id="model" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="200"></label>
+      <label>API key<input id="key" type="password" maxlength="8192" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+      <p>Use a restricted key. Keys stay in memory here. API charges may apply.</p>
+      <div class="row">
+        <button id="cancelSetup">Cancel</button>
+        <button id="save" class="primary">Use model</button>
+      </div>
+    </section>
+    <section id="live" hidden>
+      <video id="video" aria-label="Local camera preview" muted playsinline></video>
+      <p>Camera preview only · No audio</p>
+      <div class="row">
+        <button id="stop">Stop camera</button>
+        <button id="capture" class="primary" disabled>Capture</button>
+      </div>
+    </section>
+    <section id="review" hidden>
+      <canvas id="photo" aria-label="Captured photo"></canvas>
+      <p class="target" id="recipient"></p>
+      <button id="task" class="cycle"></button>
+      <input id="question" aria-label="Your question" placeholder="Your question" autocomplete="off" maxlength="1000" hidden>
+      <div class="row">
+        <button id="discard">Discard</button>
+        <button id="send" class="primary">Send frame</button>
+        <button id="connect" class="primary">Set up model</button>
+      </div>
+    </section>
+    <section id="waiting" hidden>
+      <h1>Asking your model…</h1>
+      <p>Capture has stopped. Cancelling stops the wait. The provider may already have the frame.</p>
+      <button id="cancelSend">Cancel</button>
+    </section>
+    <section id="answer" hidden>
+      <div id="reply" tabindex="0" role="region" aria-label="Model response"></div>
+      <button id="done" class="primary">Done</button>
+    </section>
+  </main>
+</body>
+</html>

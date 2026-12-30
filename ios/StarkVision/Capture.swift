@@ -5,13 +5,6 @@ import UIKit
 import MWDATCore
 import MWDATCamera
 
-enum CameraSource: String, CaseIterable, Identifiable {
-    case phone = "iPhone"
-    case glasses = "Ray-Ban Meta"
-    var id: String { rawValue }
-    var symbol: String { self == .phone ? "iphone" : "eyeglasses" }
-}
-
 // All session mutations and sample callbacks stay on the same queue.
 private final class PhoneVideo: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private let queue = DispatchQueue(label: "StarkVision.video")
@@ -63,8 +56,11 @@ private final class PhoneVideo: NSObject, AVCaptureVideoDataOutputSampleBufferDe
 
 @MainActor
 final class Capture: ObservableObject {
-    @Published private(set) var source: CameraSource = .phone
-    @Published private(set) var active = false
+    @Published private(set) var flow = CaptureFlow()
+    @Published private(set) var glassesName: String?
+    var source: CameraSource { flow.source }
+    var active: Bool { flow.active }
+    private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
     @Published private(set) var preview: UIImage?
     @Published private(set) var message: String?
     @Published private(set) var registered = false
@@ -76,8 +72,8 @@ final class Capture: ObservableObject {
     private var camera: MWDATCamera.Camera?
     private var selector: AutoDeviceSelector?
     private var listeners: [any AnyListenerToken] = []
-    private var generation = UUID()
-    private var frameTime: TimeInterval = 0
+    private var discovery: Task<Void, Never>?
+    private var watchdog: Task<Void, Never>?
     private var configured = false
     private let settings = Bundle.main.object(forInfoDictionaryKey: "MWDAT") as? [String: Any]
     var developerGlasses: Bool {
@@ -97,16 +93,22 @@ final class Capture: ObservableObject {
         return [appID, token, team].allSatisfy { !$0.isEmpty && !$0.contains("$(") }
     }
 
+    deinit {
+        registration?.cancel()
+        discovery?.cancel()
+        watchdog?.cancel()
+    }
+
     func select(_ newSource: CameraSource) {
         stop()
-        source = newSource
+        flow.select(newSource)
         if newSource == .glasses { configureGlasses() }
     }
 
-    private func configureGlasses() {
+    func configureGlasses() {
         guard !configured else { return }
         guard glassesEnabled else {
-            message = "Glasses need a configured Meta app and Apple team, or a Debug build with Meta AI Developer Mode."
+            message = "Use a signed Meta integration or a Debug build with Meta AI Developer Mode."
             return
         }
         do {
@@ -117,56 +119,106 @@ final class Capture: ObservableObject {
             registration = Task { [weak self] in
                 for await state in api.registrationStateStream() { self?.updateRegistration(state) }
             }
-        } catch { message = "Check your Meta app ID, client token and Apple team." }
+            // Keep discovery alive between previews so createSession can select a
+            // device immediately. Discovery alone never opens either camera.
+            let selector = AutoDeviceSelector(wearables: api)
+            self.selector = selector
+            updateDevice(selector.activeDevice)
+            discovery = Task { [weak self] in
+                for await id in selector.activeDeviceStream() { self?.updateDevice(id) }
+            }
+        } catch { message = error.localizedDescription }
+    }
+
+    private func updateDevice(_ id: DeviceIdentifier?) {
+        if let session, id != session.deviceId {
+            stop("Glasses disconnected or changed. Check Meta AI, then start a new preview.")
+        }
+        guard let id else { glassesName = nil; return }
+        let name = Wearables.shared.deviceForIdentifier(id)?.name ?? ""
+        glassesName = name.isEmpty ? "Meta glasses" : name
     }
 
     private func updateRegistration(_ state: RegistrationState) {
         registering = state == .registering
+        let wasRegistered = registered
         registered = state == .registered
-        if registered { message = nil }
-        if !registered, source == .glasses, active { stop("The glasses were disconnected.") }
+        guard source == .glasses else { return }
+        if registered && !wasRegistered { message = nil }
+        if !registered, active { stop("The glasses were disconnected.") }
     }
 
     func register() async {
         configureGlasses()
-        guard configured, !registered, !registering else { return }
+        guard configured, !registered, !registering, source == .glasses else { return }
         registering = true
+        message = nil
         do {
             try await Wearables.shared.startRegistration()
             updateRegistration(Wearables.shared.registrationState)
         } catch {
-            registering = false
-            message = "Open Meta AI, check the paired glasses and try again."
+            updateRegistration(Wearables.shared.registrationState)
+            if !registered { message = error.localizedDescription }
+        }
+    }
+
+    func checkConnection() {
+        configureGlasses()
+        guard configured else { return }
+        updateRegistration(Wearables.shared.registrationState)
+        updateDevice(selector?.activeDevice)
+        if !registered {
+            message = registering
+                ? "Finish connecting in Meta AI. If you cancelled, reopen Meta AI and check the glasses."
+                : "Open Meta AI, check the paired glasses, then try connecting again."
+        } else if glassesName == nil {
+            message = "Put on your glasses and check Bluetooth and the connection in Meta AI."
+        } else {
+            message = nil
         }
     }
 
     func handleCallback(_ url: URL) async {
-        guard let scheme = settings?["AppLinkURLScheme"] as? String,
-              let received = url.scheme, scheme.lowercased() == received.lowercased() + "://" else { return }
+        guard CaptureFlow.acceptsCallback(url, scheme: settings?["AppLinkURLScheme"] as? String) else { return }
         configureGlasses()
         guard configured else { return }
         do {
             _ = try await Wearables.shared.handleUrl(url)
             updateRegistration(Wearables.shared.registrationState)
-        } catch { message = "Meta AI could not finish connecting. Check the callback scheme." }
+        } catch {
+            updateRegistration(Wearables.shared.registrationState)
+            message = error.localizedDescription
+        }
     }
 
     func start() {
         guard !active else { return }
         message = nil
-        active = true
-        let id = generation
+        flow.start(now: now)
+        let id = flow.id
+        watchdog = Task { [weak self] in
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                guard let self, flow.id == id else { return }
+                if flow.timedOut(now: now) {
+                    stop(source == .glasses
+                         ? "No live frame. Check the glasses connection in Meta AI, then try again."
+                         : "No live frame from this iPhone. Try again.")
+                    return
+                }
+            }
+        }
         startup = Task { [weak self] in
-            guard let self else { return }
+            guard let self, flow.id == id else { return }
             if source == .phone {
                 let allowed = await AVCaptureDevice.requestAccess(for: .video)
-                guard generation == id else { return }
+                guard flow.id == id else { return }
                 guard allowed else { stop("Allow Camera in iPhone Settings to preview a frame."); return }
                 let video = PhoneVideo { [weak self] image in
                     Task { @MainActor in
-                        guard let self, self.generation == id else { return }
+                        guard let self, self.flow.id == id else { return }
                         guard let image else { self.stop("The rear camera is unavailable."); return }
-                        self.publish(image)
+                        self.publish(image, id: id)
                     }
                 }
                 phone = video
@@ -178,45 +230,73 @@ final class Capture: ObservableObject {
     }
 
     private func startGlasses(_ id: UUID) async {
-        guard configured, registered else { stop("Connect the glasses in Meta AI first."); return }
+        guard configured, registered, let selector else { stop("Connect the glasses in Meta AI first."); return }
+        guard selector.activeDevice != nil else {
+            stop("Put on your glasses. Check Bluetooth and confirm they are connected in Meta AI.")
+            return
+        }
         do {
-            let api = Wearables.shared
-            let selector = AutoDeviceSelector(wearables: api)
-            self.selector = selector
-            let device = try api.createSession(deviceSelector: selector)
+            let device = try Wearables.shared.createSession(deviceSelector: selector)
             session = device
             listeners.append(device.errorPublisher.listen { [weak self] error in
                 Task { @MainActor in
-                    guard let self, self.generation == id else { return }
+                    guard let self, self.flow.id == id else { return }
                     self.stop(error.localizedDescription)
                 }
             })
             let states = device.stateStream()
             try device.start()
             for await state in states {
-                guard generation == id else { return }
+                guard flow.id == id else { return }
                 switch state {
                 case .started:
-                    if camera == nil { try await beginStream(device, id: id) }
+                    guard flow.phase == .connecting else { continue }
+                    let permission = try await Wearables.shared.checkPermissionStatus(.camera)
+                    guard flow.id == id else { return }
+                    flow.checkedPermission(permission == .granted, for: id)
+                    if flow.phase == .starting { try beginStream(device, id: id) }
                 case .stopped, .paused:
                     stop("The glasses session ended. Put on your glasses and try again.")
                     return
                 default: break
                 }
             }
+            if flow.id == id { stop("The glasses session ended. Start a new preview.") }
         } catch {
-            if generation == id { stop(error.localizedDescription) }
+            if flow.id == id { stop(error.localizedDescription) }
         }
     }
 
-    private func beginStream(_ device: DeviceSession, id: UUID) async throws {
-        let api = Wearables.shared
-        var permission = try await api.checkPermissionStatus(.camera)
-        guard generation == id else { return }
-        if permission != .granted { permission = try await api.requestPermission(.camera) }
-        guard generation == id else { return }
-        guard permission == .granted else { stop("Allow camera access in Meta AI."); return }
-        let config = StreamConfiguration(videoCodec: .raw, audioCodec: nil, resolution: .medium, frameRate: 24)
+    // The device session must survive Meta AI's temporary permission handoff.
+    // No camera capability exists until the user returns and taps Start again.
+    func requestPermission() async {
+        guard flow.phase == .needsPermission, session?.state == .started else { return }
+        let id = flow.id
+        flow.requestPermission()
+        do {
+            let permission = try await Wearables.shared.requestPermission(.camera)
+            guard flow.id == id else { return }
+            guard permission == .granted else { stop("Allow camera access in Meta AI, then try again."); return }
+            flow.approved(for: id)
+        } catch {
+            if flow.id == id { stop(error.localizedDescription) }
+        }
+    }
+
+    func resumePreview() {
+        guard flow.phase == .approved, let session else { return }
+        flow.resume(now: now)
+        do { try beginStream(session, id: flow.id) }
+        catch { stop(error.localizedDescription) }
+    }
+
+    private func beginStream(_ device: DeviceSession, id: UUID) throws {
+        // The Personal Team build uses the lower-bandwidth Bluetooth Classic link.
+        #if DEBUG
+        let config = StreamConfiguration(videoCodec: .raw, audioCodec: nil, resolution: .low, frameRate: 7)
+        #else
+        let config = StreamConfiguration(videoCodec: .raw, audioCodec: nil, resolution: .high, frameRate: 15)
+        #endif
         guard device.state == .started, let camera = try device.addCamera(config: config) else {
             stop("Could not start the glasses camera."); return
         }
@@ -224,34 +304,36 @@ final class Capture: ObservableObject {
         let stream = camera.stream
         listeners.append(stream.videoFramePublisher.listen { [weak self] frame in
             Task { @MainActor in
-                guard let self, self.generation == id,
-                      ProcessInfo.processInfo.systemUptime - self.frameTime >= 0.1,
+                guard let self, self.flow.id == id,
                       let image = frame.makeUIImage() else { return }
-                self.publish(image)
+                self.publish(image, id: id)
             }
         })
         listeners.append(stream.statePublisher.listen { [weak self] state in
             Task { @MainActor in
-                guard let self, self.generation == id else { return }
-                if state == .paused || state == .stopped { self.stop("Glasses preview stopped.") }
+                guard let self, self.flow.id == id else { return }
+                // The initial stopped event can arrive after start() has advanced the stream.
+                if state == .paused || (state == .stopped && self.camera?.stream.state == .stopped) {
+                    self.stop("Glasses preview stopped.")
+                }
             }
         })
         listeners.append(stream.errorPublisher.listen { [weak self] error in
             Task { @MainActor in
-                guard let self, self.generation == id else { return }
+                guard let self, self.flow.id == id else { return }
                 self.stop(error.localizedDescription)
             }
         })
         stream.start()
     }
 
-    private func publish(_ image: UIImage) {
-        frameTime = ProcessInfo.processInfo.systemUptime
+    private func publish(_ image: UIImage, id: UUID) {
+        guard flow.acceptFrame(for: id, now: now) else { return }
         preview = image
     }
 
     func takeFrame() throws -> Data {
-        guard active, let preview, ProcessInfo.processInfo.systemUptime - frameTime < 1.5 else {
+        guard let preview, flow.freshFrame(now: now) else {
             throw GatewayError("Wait for a live preview and try again.")
         }
         guard let jpeg = preview.jpegData(compressionQuality: 0.8), jpeg.count <= Gateway.maxImageBytes else {
@@ -262,7 +344,9 @@ final class Capture: ObservableObject {
     }
 
     func stop(_ reason: String? = nil) {
-        generation = UUID()
+        flow.stop()
+        watchdog?.cancel()
+        watchdog = nil
         startup?.cancel()
         startup = nil
         phone?.stop()
@@ -274,10 +358,7 @@ final class Capture: ObservableObject {
         camera = nil
         session?.stop()
         session = nil
-        selector = nil
-        active = false
         preview = nil
-        frameTime = 0
         message = reason
     }
 }

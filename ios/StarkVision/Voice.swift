@@ -9,6 +9,10 @@ final class Voice: ObservableObject {
     @Published private(set) var finishing = false
     @Published private(set) var preparing = false
     @Published var error: String?
+    @Published private(set) var microphone: String?
+    @Published private(set) var audioOutput = AVAudioSession.sharedInstance().currentRoute.outputs.first?.portName
+    private var routeObserver: AnyCancellable?
+    private var bluetoothPlayback = false
     private let synthesizer = AVSpeechSynthesizer()
     private let engine = AVAudioEngine()
     private var recognition: SFSpeechRecognitionTask?
@@ -16,6 +20,26 @@ final class Voice: ObservableObject {
     private var audioSink: OSAllocatedUnfairLock<SFSpeechAudioBufferRecognitionRequest?>?
     private var hasTap = false
     private var generation = UUID()
+
+    init() {
+        routeObserver = NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                let route = AVAudioSession.sharedInstance().currentRoute
+                self.audioOutput = route.outputs.first?.portName
+                if self.bluetoothPlayback && self.bluetoothOutput == nil { self.silence() }
+                if self.listening, route.inputs.first?.portName != self.microphone {
+                    self.fail("Audio input changed. Check your connection and hold to talk again.")
+                }
+            }
+    }
+
+    private var bluetoothOutput: AVAudioSessionPortDescription? {
+        AVAudioSession.sharedInstance().currentRoute.outputs.first {
+            [.bluetoothA2DP, .bluetoothHFP, .bluetoothLE].contains($0.portType)
+        }
+    }
 
     var busy: Bool { listening || finishing || preparing }
 
@@ -42,8 +66,17 @@ final class Voice: ObservableObject {
 
             do {
                 let audio = AVAudioSession.sharedInstance()
-                try audio.setCategory(.playAndRecord, mode: .measurement, options: [.allowBluetoothHFP, .defaultToSpeaker])
+                let selected = bluetoothOutput?.portName
+                try audio.setCategory(.playAndRecord, mode: .measurement, options: [.allowBluetoothHFP])
                 try audio.setActive(true)
+                // Prefer the headset the user chose in Control Center, never an
+                // unrelated nearby microphone. iOS determines the final route.
+                if let selected, let headset = audio.availableInputs?.first(where: {
+                    $0.portType == .bluetoothHFP && $0.portName == selected
+                }) {
+                    try audio.setPreferredInput(headset)
+                }
+                microphone = audio.currentRoute.inputs.first?.portName
                 let input = engine.inputNode
                 let format = input.outputFormat(forBus: 0)
                 guard format.sampleRate > 0, format.channelCount > 0 else {
@@ -104,6 +137,7 @@ final class Voice: ObservableObject {
     }
 
     private func closeInput() {
+        microphone = nil
         if hasTap {
             engine.stop()
             engine.inputNode.removeTap(onBus: 0)
@@ -122,12 +156,22 @@ final class Voice: ObservableObject {
         cancel()
     }
 
-    func read(_ text: String) {
+    func read(_ text: String, requireBluetooth: Bool = false) {
         guard !busy else { return }
         silence()
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
+        } catch { self.error = "Unable to start spoken audio."; return }
+        guard !requireBluetooth || bluetoothOutput != nil else {
+            error = "Choose your glasses as the Bluetooth audio output, or tap Read aloud to use the current speaker."
+            return
+        }
+        bluetoothPlayback = requireBluetooth
         synthesizer.speak(AVSpeechUtterance(string: text))
     }
 
-    func silence() { synthesizer.stopSpeaking(at: .immediate) }
+    func silence() {
+        bluetoothPlayback = false
+        synthesizer.stopSpeaking(at: .immediate)
+    }
 }

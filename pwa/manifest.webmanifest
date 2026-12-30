@@ -1,7 +1,7 @@
 {
   "name": "Stark Vision",
   "short_name": "Stark Vision",
-  "description": "Use your camera or a photo to ask questions, read text and translate with your own vision model.",
+  "description": "Ask questions, read text and translate photos from your smart glasses with your own vision model.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -15,7 +15,7 @@
     { "src": "./icons/mark-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Set up a provider", "url": "./#settings" },
-    { "name": "Using Meta glasses", "url": "./#glasses" }
+    { "name": "Set up glasses", "url": "./#glasses" },
+    { "name": "Set up a provider", "url": "./#settings" }
   ]
 }

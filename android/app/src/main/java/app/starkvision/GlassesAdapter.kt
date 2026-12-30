@@ -13,6 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withResumed
@@ -26,6 +27,7 @@ import com.meta.wearable.dat.camera.types.VideoFrame
 import com.meta.wearable.dat.camera.types.VideoQuality
 import com.meta.wearable.dat.core.Wearables
 import com.meta.wearable.dat.core.selectors.AutoDeviceSelector
+import com.meta.wearable.dat.core.session.DeviceSession
 import com.meta.wearable.dat.core.session.DeviceSessionState
 import com.meta.wearable.dat.core.types.DeviceSessionError
 import com.meta.wearable.dat.core.types.Permission
@@ -48,14 +50,14 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** One foreground session. Only an explicit capture sends a JPEG to the app. */
-class GlassesAdapter(
+internal class GlassesAdapter(
     private val activity: ComponentActivity,
-    private val onStatus: (String) -> Unit,
-    private val onFrame: (ByteArray) -> Unit,
+    private val onFrame: (Photo, CaptureAction) -> Unit,
     private val onPreview: (Bitmap?) -> Unit,
-    private val onState: (State) -> Unit,
+    onState: (GlassesPhase, String) -> Unit,
 ) : DefaultLifecycleObserver {
-    enum class State { IDLE, CONNECTING, LIVE }
+    private val state = GlassesState(onState)
+    private var pending: Pair<Photo, CaptureAction>? = null
 
     private companion object {
         // DAT initialization belongs to the application, not each Activity recreation.
@@ -67,17 +69,24 @@ class GlassesAdapter(
     private var connection: Job? = null
     private var captureJob: Job? = null
     private var camera: Camera? = null
+    private var activeSession: DeviceSession? = null
     private var closed = false
     private var foregroundOnly = false
     private var bluetoothAnswer: CompletableDeferred<Boolean>? = null
-    private var cameraAnswer: CompletableDeferred<Boolean>? = null
+    private var cameraAnswer: CompletableDeferred<Unit>? = null
     private val bluetooth = activity.registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted -> bluetoothAnswer?.complete(granted) }
     private val wearableCamera = activity.registerForActivityResult(
         Wearables.RequestPermissionContract()
     ) { result ->
-        cameraAnswer?.complete(result.getOrDefault(PermissionStatus.Denied) == PermissionStatus.Granted)
+        val answer = cameraAnswer ?: return@registerForActivityResult
+        result.onSuccess {
+            if (it == PermissionStatus.Granted) answer.complete(Unit)
+            else answer.completeExceptionally(GlassesError("Allow glasses camera access in Meta AI and retry."))
+        }.onFailure { error, _ ->
+            answer.completeExceptionally(GlassesError(error.getLocalizedDescription(activity)))
+        }
     }
 
     init {
@@ -85,29 +94,37 @@ class GlassesAdapter(
     }
 
     fun connect() {
-        if (closed || connection?.isCompleted == false) return
+        if (closed || connection?.isCompleted == false || !state.begin()) return
         connection = activity.lifecycleScope.launch {
+            var failure: String? = null
             try {
-                onState(State.CONNECTING)
-                authorize()
-                activity.lifecycle.withResumed { foregroundOnly = true }
+                withTimeout(180_000) {
+                    authorize()
+                    activity.lifecycle.withResumed { foregroundOnly = true }
+                }
                 stream()
             } catch (error: GlassesError) {
-                onStatus(error.detail)
+                failure = error.detail
             } catch (_: TimeoutCancellationException) {
-                onStatus("Connection timed out. Check Meta AI, wear your glasses and reconnect.")
+                failure = "Connection timed out. Wear your glasses and check Meta AI."
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                onStatus("Could not connect. Check Bluetooth, Meta AI and the glasses firmware.")
+                failure = "Check Bluetooth, Meta AI and the glasses firmware."
             } finally {
                 foregroundOnly = false
                 captureJob?.cancel()
                 camera = null
+                activeSession = null
                 bluetoothAnswer = null
                 cameraAnswer = null
                 onPreview(null)
-                onState(State.IDLE)
+                val captured = pending
+                pending = null
+                state.finish(failure)
+                if (captured != null && !closed && failure == null &&
+                    activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+                ) onFrame(captured.first, captured.second)
             }
         }
     }
@@ -117,8 +134,9 @@ class GlassesAdapter(
         if (activity.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
             val answer = CompletableDeferred<Boolean>()
             bluetoothAnswer = answer
+            state.status("Allow Nearby devices to find your glasses.")
             bluetooth.launch(permission)
-            if (!answer.await()) throw GlassesError("Allow Nearby devices to connect to glasses.")
+            if (!answer.await()) throw GlassesError("Enable Nearby devices for Stark Vision in Android settings.")
         }
         if (!initialized) {
             Wearables.initialize(activity.applicationContext).onFailure { error, _ ->
@@ -126,13 +144,13 @@ class GlassesAdapter(
             }
             initialized = true
         }
-        onStatus("Checking Meta AI registration…")
-        val state = withTimeoutOrNull(12_000) {
+        state.status("Checking Meta AI registration…")
+        val registration = withTimeoutOrNull(12_000) {
             Wearables.registrationState.first {
                 it != RegistrationState.UNAVAILABLE && it != RegistrationState.UNREGISTERING
             }
         } ?: throw GlassesError("Check that Meta AI is installed, updated and connected to your glasses.")
-        if (state != RegistrationState.REGISTERED) {
+        if (registration != RegistrationState.REGISTERED) {
             withTimeout(120_000) {
                 val errors = launch(start = CoroutineStart.UNDISPATCHED) {
                     Wearables.registrationErrorStream.collect {
@@ -140,17 +158,17 @@ class GlassesAdapter(
                     }
                 }
                 try {
-                    onStatus("Finish registering Stark Vision in Meta AI.")
+                    state.status("Finish registering Stark Vision in Meta AI.")
                     activity.lifecycle.withResumed {
                         if (Wearables.registrationState.value == RegistrationState.AVAILABLE) {
                             Wearables.startRegistration(activity)
                         }
                     }
-                    var registering = state == RegistrationState.REGISTERING
+                    var registering = registration == RegistrationState.REGISTERING
                     Wearables.registrationState.first {
                         if (it == RegistrationState.REGISTERING) registering = true
                         if (registering && it == RegistrationState.AVAILABLE) {
-                            throw GlassesError("Registration cancelled. Tap Glasses to try again.")
+                            throw GlassesError("Registration cancelled. Retry when you’re ready.")
                         }
                         it == RegistrationState.REGISTERED
                     }
@@ -165,11 +183,11 @@ class GlassesAdapter(
             onFailure = { error, _ -> throw GlassesError(error.description) },
         )
         if (status != PermissionStatus.Granted) {
-            onStatus("Allow glasses camera access in Meta AI.")
-            val answer = CompletableDeferred<Boolean>()
+            state.status("Allow glasses camera access in Meta AI.")
+            val answer = CompletableDeferred<Unit>()
             cameraAnswer = answer
             activity.lifecycle.withResumed { wearableCamera.launch(Permission.CAMERA) }
-            if (!answer.await()) throw GlassesError("Glasses camera permission was not granted.")
+            answer.await()
         }
     }
 
@@ -177,11 +195,11 @@ class GlassesAdapter(
     fun handleIntent(intent: Intent) {
         if (!closed && intent.action == Intent.ACTION_VIEW && intent.data?.scheme == "starkvision"
             && connection?.isActive == true && !foregroundOnly
-        ) onStatus("Checking access with Meta AI…")
+        ) state.status("Checking access with Meta AI…")
     }
 
     private suspend fun stream(): Unit = coroutineScope {
-        onStatus("Waiting for your glasses…")
+        state.status("Waiting for your glasses…")
         val selector = AutoDeviceSelector()
         withTimeout(30_000) { selector.activeDeviceFlow().first { it != null } }
         val session = Wearables.createSession(selector).fold(
@@ -198,17 +216,14 @@ class GlassesAdapter(
                 session.errors.collect {
                     // This compatibility advisory still allows a session on the paired device.
                     val message = it.getLocalizedDescription(activity)
-                    if (it == DeviceSessionError.DWA_OUT_OF_STU_RANGE) onStatus(message)
+                    if (it == DeviceSessionError.DWA_OUT_OF_STU_RANGE) state.status(message)
                     else throw GlassesError(message)
                 }
             }
             launch(start = CoroutineStart.UNDISPATCHED) {
-                session.state.collect { state ->
-                    when (state) {
-                        DeviceSessionState.PAUSED -> {
-                            onPreview(null)
-                            onStatus("Glasses paused. Put them on to resume.")
-                        }
+                session.state.collect { sessionState ->
+                    when (sessionState) {
+                        DeviceSessionState.PAUSED -> pauseCapture()
                         DeviceSessionState.STOPPED -> throw GlassesError("Glasses disconnected. Connect again.")
                         else -> Unit
                     }
@@ -225,9 +240,10 @@ class GlassesAdapter(
                 onSuccess = { it },
                 onFailure = { error, _ -> throw GlassesError(error.getLocalizedDescription(activity)) },
             )
+            activeSession = session
             camera = attached
             try {
-                preview(attached)
+                preview(session, attached)
             } finally {
                 attached.stop()
             }
@@ -236,88 +252,102 @@ class GlassesAdapter(
         }
     }
 
-    private suspend fun preview(attached: Camera): Unit = coroutineScope {
+    private fun pauseCapture() {
+        captureJob?.cancel()
+        state.pause()
+        onPreview(null)
+    }
+
+    private suspend fun preview(session: DeviceSession, attached: Camera): Unit = coroutineScope {
         val stream = attached.stream
+        val firstPreview = CompletableDeferred<Unit>()
         launch(start = CoroutineStart.UNDISPATCHED) {
             // The state flow initially replays STOPPED before the first start.
             var started = false
-            stream.state.collect { state ->
-                onState(if (state == StreamState.STREAMING) State.LIVE else State.CONNECTING)
-                when (state) {
-                    StreamState.STREAMING -> onStatus("Glasses live. Capture to select one photo.")
-                    StreamState.PAUSED -> {
-                        onPreview(null)
-                        onStatus("Camera paused. Check your glasses.")
-                    }
+            stream.state.collect { current ->
+                when (current) {
+                    StreamState.PAUSED -> pauseCapture()
                     StreamState.CLOSED -> throw GlassesError("Camera closed. Connect again.")
                     StreamState.STOPPED -> if (started) throw GlassesError("Camera stopped. Connect again.")
                     else -> Unit
                 }
-                if (state != StreamState.STOPPED) started = true
+                if (current != StreamState.STOPPED) started = true
             }
         }
         launch(start = CoroutineStart.UNDISPATCHED) {
             stream.errorStream.collect { error ->
                 val message = error.getLocalizedDescription(activity)
                 if (error == StreamError.CRITICAL_STREAM_ERROR) throw GlassesError(message)
-                onStatus(message)
+                state.status(message)
             }
         }
         launch(Dispatchers.Default) {
             stream.videoStream.collect { frame ->
                 val bitmap = decodePreview(frame) ?: return@collect
                 withContext(Dispatchers.Main.immediate) {
-                    if (stream.state.value == StreamState.STREAMING) onPreview(bitmap)
+                    if (stream.state.value == StreamState.STREAMING &&
+                        session.state.value == DeviceSessionState.STARTED && state.preview()
+                    ) {
+                        onPreview(bitmap)
+                        firstPreview.complete(Unit)
+                    }
                 }
             }
         }
         stream.start().onFailure { error, _ -> throw GlassesError(error.getLocalizedDescription(activity)) }
-        withTimeout(30_000) { stream.state.first { it == StreamState.STREAMING } }
+        withTimeout(30_000) { firstPreview.await() }
         awaitCancellation()
     }
 
-    fun capture() {
+    fun capture(action: CaptureAction) {
         if (closed || captureJob?.isActive == true) return
         val stream = camera?.stream
-        if (stream == null || stream.state.value != StreamState.STREAMING) {
-            onStatus("Connect your glasses and wait for the live preview.")
+        if (stream == null || stream.state.value != StreamState.STREAMING ||
+            activeSession?.state?.value != DeviceSessionState.STARTED
+        ) {
+            state.status("Connect your glasses and wait for the live preview.")
             return
         }
+        if (!state.capture(action)) return
         captureJob = activity.lifecycleScope.launch {
             try {
-                onStatus("Capturing photo…")
                 val photo = withTimeout(20_000) {
                     stream.capturePhoto().fold(
                         onSuccess = { it },
                         onFailure = { error, _ -> throw GlassesError(error.getLocalizedDescription(activity)) },
                     )
                 }
-                val bytes = withContext(Dispatchers.Default) { photoJpeg(photo) }
-                if (stream === camera?.stream && connection?.isActive == true) {
-                    // The attachment replaces the live view. Never leave an invisible preview running.
-                    stop()
-                    onFrame(bytes)
-                }
+                val image = withContext(Dispatchers.Default) { photoJpeg(photo) }
+                if (stream === camera?.stream && connection?.isActive == true &&
+                    activeSession?.state?.value == DeviceSessionState.STARTED &&
+                    stream.state.value == StreamState.STREAMING
+                ) {
+                    // Finish SDK teardown before attaching or sending one still.
+                    val requested = state.takeCapture() ?: return@launch
+                    pending = image to requested
+                    connection?.cancel()
+                } else pauseCapture()
             } catch (_: TimeoutCancellationException) {
-                onStatus("Photo capture timed out. Try again.")
+                state.captureError("Photo capture timed out. Try again.")
             } catch (error: CancellationException) {
                 throw error
             } catch (error: GlassesError) {
-                onStatus(error.detail)
+                state.captureError(error.detail)
             } catch (_: Exception) {
-                onStatus("Could not read the photo. Try capturing again.")
+                state.captureError("Could not read the photo. Try capturing again.")
             }
         }
     }
 
     fun stop() {
+        pending = null
+        state.stopping()
         captureJob?.cancel()
         connection?.cancel()
         onPreview(null)
-        if (!closed) onStatus("Glasses stopped.")
     }
 
-    override fun onStop(owner: LifecycleOwner) {
+    override fun onPause(owner: LifecycleOwner) {
         // Registration and permission prompts temporarily switch to Meta AI.
         if (foregroundOnly) stop()
     }
@@ -332,23 +362,11 @@ class GlassesAdapter(
     }
 }
 
-// Uncompressed DAT frames are packed I420. YuvImage accepts NV21, which interleaves V and U.
 private fun decodePreview(frame: VideoFrame): Bitmap? {
     if (frame.isCompressed || frame.isCodecConfig) return null
     val width = frame.width
     val height = frame.height
-    if (width !in 2..1920 || height !in 2..1920 || width % 2 != 0 || height % 2 != 0) return null
-    val pixels = width * height
-    val source = frame.buffer.duplicate()
-    if (source.remaining() != pixels * 3 / 2) return null
-    val nv21 = ByteArray(source.remaining())
-    source.get(nv21, 0, pixels)
-    val u = source.position()
-    val v = u + pixels / 4
-    for (index in 0 until pixels / 4) {
-        nv21[pixels + 2 * index] = source.get(v + index)
-        nv21[pixels + 2 * index + 1] = source.get(u + index)
-    }
+    val nv21 = previewNv21(frame.buffer, width, height) ?: return null
     val output = ByteArrayOutputStream()
     val yuv = YuvImage(nv21, ImageFormat.NV21, width, height, null)
     if (!yuv.compressToJpeg(Rect(0, 0, width, height), 75, output)) return null
@@ -356,7 +374,7 @@ private fun decodePreview(frame: VideoFrame): Bitmap? {
     return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
 }
 
-private fun photoJpeg(photo: PhotoData): ByteArray {
+private fun photoJpeg(photo: PhotoData): Photo {
     val transform = Matrix()
     val bitmap = when (photo) {
         is PhotoData.Bitmap -> photo.bitmap
@@ -381,5 +399,5 @@ private fun photoJpeg(photo: PhotoData): ByteArray {
     val upright = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, transform, true)
     val output = ByteArrayOutputStream()
     check(upright.compress(Bitmap.CompressFormat.JPEG, 88, output))
-    return output.toByteArray()
+    return Photo(upright, output.toByteArray())
 }

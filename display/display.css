@@ -1,0 +1,61 @@
+* { box-sizing:border-box }
+:root {
+  color-scheme:dark;
+  --mint:#9cffd5;
+  --dim:#c7d4d0;
+  color:#fff;
+  background:#000;
+  font:500 clamp(18px,3.8vmin,26px)/1.28 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+html,body { height:100%; width:100% }
+body {
+  max-width:32rem;
+  margin:auto;
+  padding:4vmin;
+  display:flex;
+  flex-direction:column;
+  gap:2.6vmin;
+}
+[hidden] { display:none !important }
+header,.row { display:flex; gap:0.6rem; align-items:center }
+header { font-size:0.9rem }
+#status { margin-left:auto; color:var(--mint) }
+main { min-height:0; flex:1 }
+section {
+  height:100%;
+  display:flex;
+  flex-direction:column;
+  justify-content:safe center;
+  gap:2vmin;
+  padding:0.35rem;
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+h1,p { margin:0 }
+h1 { font-size:1.55rem; line-height:1.1; letter-spacing:-0.03em }
+p { color:var(--dim); overflow-wrap:anywhere }
+.target { color:var(--mint) }
+.target:empty { display:none }
+#error { color:#ffd0a9; font-size:0.95rem }
+button,a,input { display:block; font:inherit; border-radius:0.55rem; min-width:0; min-height:2.4rem; width:100%; padding:0.45rem 0.6rem; flex:none }
+button,a { font-weight:650; color:#fff; background:#1b2826; border:0; cursor:pointer }
+button.primary { background:var(--mint); color:#062017 }
+button:disabled { opacity:0.55; cursor:default }
+a { color:var(--mint); text-underline-offset:0.2rem; background:none; text-align:center; align-content:center }
+input { background:#0d1615; border:2px solid #79968f; color:inherit }
+input::placeholder { color:#b5c7c2 }
+label { display:block; color:var(--dim); font-size:0.9rem }
+label input { font-size:1rem; color:#fff; margin-top:0.1rem }
+#setup { gap:1.5vmin }
+#setup h1 { font-size:1.25rem }
+#setup input { padding:0.25rem 0.5rem; min-height:2rem }
+#setup p:not(.target) { font-size:0.93rem }
+.row > * { width:auto; flex:1 }
+.row { flex:none }
+.cycle { display:flex; align-items:center; justify-content:space-between; gap:0.4rem; overflow-wrap:anywhere; text-align:left }
+.cycle::after { content:'›'; color:var(--mint); line-height:1; font-size:1.5rem }
+:focus { outline:3px solid white; outline-offset:3px }
+video,canvas { flex:1; width:100%; min-height:4rem; object-fit:contain; background:#080d0c; border-radius:0.6rem }
+#live p, #review p { text-align:center }
+#reply { flex:1; min-height:3rem; overflow:auto; overflow-wrap:anywhere; white-space:pre-wrap; padding:0.55rem; line-height:1.42; font-size:1.15rem }
+#reply:focus { border-radius:0.5rem; outline-color:var(--mint) }

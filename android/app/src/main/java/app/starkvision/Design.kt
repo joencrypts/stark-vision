@@ -12,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.roundToInt
@@ -81,6 +82,13 @@ internal fun Context.action(value: String, primary: Boolean = false, click: () -
         setOnClickListener { click() }
     }
 
+internal fun Button.subtle() {
+    setTextColor(muted)
+    background = RippleDrawable(
+        android.content.res.ColorStateList.valueOf(0x169CFFD5), null, context.shape(white, 12, 0)
+    )
+}
+
 internal fun Context.field(placeholder: String) = EditText(this).apply {
     background = shape(ink, 12)
     textSize = 16f
@@ -92,13 +100,14 @@ internal fun Context.field(placeholder: String) = EditText(this).apply {
     setSingleLine()
 }
 
-internal class FocusMarks(context: Context) : View(context) {
+internal class Viewfinder(context: Context) : FrameLayout(context) {
     private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeWidth = context.dp(2).toFloat()
         color = mint
         strokeCap = Paint.Cap.ROUND
     }
-    override fun onDraw(canvas: Canvas) {
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
         val inset = context.dp(16).toFloat()
         val end = inset + context.dp(15)
         for (x in listOf(1f, -1f)) for (y in listOf(1f, -1f)) {

@@ -1,9 +1,9 @@
 # Architecture
 
 ```text
-iOS       · phone or Meta camera  ─┐
-Android   · phone, photo or Meta  ─┼─ HTTPS ── Selected model API
-Web app   · camera or photo       ─┘
+Ray-Ban Meta → Meta AI registration → native iPhone or Android companion ─┐
+Display glasses → supported on-device browser → glasses view             ├─ HTTPS → selected model
+Other glasses → exposed browser camera or imported photo → web app       ─┘
 
 Optional desktop path
 Browser on desktop ── loopback ────┐
@@ -13,11 +13,11 @@ Paired iPhone or wearable ── TLS ──┘
 
 ## Standalone mode
 
-[The iOS client](ios/StarkVision) uses AVFoundation and Meta Wearables DAT. A user selects one frame, then sends it using an ephemeral URLSession. [DirectProvider](ios/StarkVision/DirectProvider.swift) validates the endpoint and creates the provider request. A single device-only Keychain record stores either a direct connection or an optional gateway pairing. Speech recognition requires on-device support.
+[The iOS client](ios/StarkVision) starts with Meta Wearables DAT. Debug uses Bluetooth Classic for personal development. Release uses the Wi-Fi capabilities in Glasses.entitlements. [CaptureFlow](ios/StarkVision/CaptureFlow.swift) keeps camera permission separate from the preview and invalidates callbacks when the source changes. The user can keep one still for review or capture and send it directly via an ephemeral URLSession. Only an explicit fallback opens the iPhone's AVFoundation camera. [DirectProvider](ios/StarkVision/DirectProvider.swift) validates the endpoint and creates the provider request. A single device-only Keychain record stores either a direct connection or an optional gateway pairing. Speech recognition requires on-device support.
 
-[Android](android/app/src/main/java/app/starkvision) uses the system photo picker, a camera intent or a foreground Meta DAT session. Capture ends the glasses preview. The [inference module](android/inference/src/main/kotlin/app/starkvision/Vision.kt) accepts one optional JPEG and up to six text turns. Android Keystore protects the encrypted per-provider profiles.
+[Android](android/app/src/main/java/app/starkvision) starts a foreground Meta DAT session on request. The system photo picker and camera intent stay behind Phone fallback. Capture ends the glasses preview. The [inference module](android/inference/src/main/kotlin/app/starkvision/Vision.kt) accepts one optional JPEG and up to six text turns. Android Keystore protects the encrypted per-provider profiles.
 
-[The web app](web/app.js) requests camera permission on demand and converts images to JPEG up to 1,600 pixels on the longest side. Hiding the page stops the camera. [The static build](scripts/build-pwa.mjs) selects standalone mode before initialization. The [in-page controller](pwa/standalone.js) calls the shared settings, chat and API modules directly. It disables gateway-only actions, loopback and same-origin model requests. Browser credentials are omitted. Cross-origin API requests require provider CORS support.
+[The web app](web/app.js) uses a selected browser camera or an imported glasses photo. A separate [glasses view](display/display.html) runs on compatible displays. The web client requests camera permission on demand and converts images to JPEG up to 1,600 pixels on the longest side. Hiding the page stops the camera. [The static build](scripts/build-pwa.mjs) selects standalone mode before initialization. The [in-page controller](pwa/standalone.js) calls the shared settings, chat and API modules directly. It disables gateway-only actions, loopback and same-origin model requests. Browser credentials are omitted. Cross-origin API requests require provider CORS support.
 
 [The service worker](pwa/sw.js) caches only allowlisted static assets under a versioned key scoped to the installation URL. It never intercepts model POSTs or queues work. No API credentials, frames or chat history are written to browser storage. GitHub Pages serves the files. A separate static HTTPS host also works.
 

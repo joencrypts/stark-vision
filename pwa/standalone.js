@@ -77,7 +77,7 @@ export function guide(panel) {
     return node;
   };
   panel.replaceChildren();
-  append('h3', 'Stark Vision on your phone');
+  append('h3', 'Stark Vision in your browser');
   if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
     append('p', 'This web app is installed. A connection is required to send a question to a cloud model.');
   } else if (prompt) {
@@ -91,12 +91,7 @@ export function guide(panel) {
   } else {
     append('p', 'On iPhone, open in Safari and choose Share → Add to Home Screen. In Chrome on Android, open the menu and choose Install app or Add to Home screen.');
   }
-  append('h3', 'Using Meta glasses');
-  append('p', 'For a live glasses camera, use Stark Vision for iPhone or Android. In this web app, import a photo from Meta AI into your phone’s library, then choose Open image.');
-  const link = append('a', 'Native apps and setup guide ↗');
-  link.href = 'https://github.com/joencrypts/stark-vision#native-apps';
-  link.target = '_blank';
-  link.rel = 'noopener noreferrer';
+  append('p', 'Installing the web app does not pair your glasses. Choose Set up glasses for live camera options.');
   append('p', 'Your API key is held in this tab while it is open. Preview stays on your device. Sending shares the current frame and recent text with your selected provider.');
 }
 

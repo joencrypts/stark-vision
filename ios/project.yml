@@ -9,6 +9,7 @@ packages:
     exactVersion: "1.2.0"
 fileGroups:
   - Glasses.entitlements
+  - Personal-Info.plist
   - Settings.xcconfig
   - Local.xcconfig.example
 targets:
@@ -28,8 +29,13 @@ targets:
       - package: MetaWearablesDAT
         product: MWDATCamera
     settings:
+      configs:
+        Debug:
+          INFOPLIST_FILE: Personal-Info.plist
+        Release:
+          INFOPLIST_FILE: StarkVision/Info.plist
+          CODE_SIGN_ENTITLEMENTS: Glasses.entitlements
       base:
-        INFOPLIST_FILE: StarkVision/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         PRODUCT_NAME: StarkVision
         PRODUCT_MODULE_NAME: StarkVision

@@ -5,12 +5,14 @@ on:
     branches: [main]
     paths: &inputs
       - 'pwa/**'
+      - 'display/**'
       - 'web/**'
       - 'scripts/build-pwa.mjs'
       - 'src/chat.mjs'
       - 'src/config.mjs'
       - 'src/providers.mjs'
       - 'test/pwa.mjs'
+      - 'test/display.mjs'
       - 'package*.json'
       - '.github/workflows/pages.yml'
   pull_request:
@@ -43,6 +45,7 @@ jobs:
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run test:pwa -- --webkit
+      - run: node test/display.mjs
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:

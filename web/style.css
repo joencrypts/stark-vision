@@ -34,12 +34,14 @@ main { display:grid; grid-template-columns:minmax(0,1.77fr) minmax(365px,1fr); g
 #finder video,#photo { position:absolute; width:100%;height:100%;inset:0; object-fit:contain; background:#080909 }
 .overlay { position:absolute; top:17px; left:20px; right:17px; justify-content:space-between }
 .indicator,.overlay .icon,.capture button { background:#0b0f10db; color:#d5dddb; border:1px solid #ffffff1f }
-.indicator { padding:7px 12px; border-radius:24px; font:500 12px/1.4 -apple-system,BlinkMacSystemFont,sans-serif; gap:8px }
-#led { width:7px; height:7px; background:#929b9b; border-radius:50% }
+.indicator { max-width:calc(100% - 48px); padding:7px 12px; border-radius:24px; font:500 12px/1.4 -apple-system,BlinkMacSystemFont,sans-serif; gap:8px }
+#source { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+#led { flex:none; width:7px; height:7px; background:#929b9b; border-radius:50% }
 #led.live { background:var(--mint) }
-#idle { text-align:center; width:100%; padding:35px 0; margin-top:-20px }
+#idle { text-align:center; width:100%; padding:58px 0 34px }
 .glasses { width:min(65%,430px); display:block; margin:0 auto 15px }
-#idle h2 { font-size:26px; letter-spacing:-.85px; font-weight:590; margin:0 0 24px }
+#idle h2 { font-size:26px; letter-spacing:-.85px; font-weight:590 }
+#idle p { text-wrap:balance; margin:4px 16px 21px }
 .actions,.capture { justify-content:center }
 .actions button { height:46px; padding:0 20px }
 .capture { position:absolute; bottom:22px; left:0; right:0 }
@@ -78,9 +80,14 @@ footer { font-size:12px; gap:7px; min-height:58px; padding:10px 3px }
 footer svg { width:15px; height:15px }
 dialog { background:#181d1e; color:inherit; padding:0; width:min(440px,93vw); max-height:91dvh; overflow-y:auto; box-shadow:0 24px 80px #0007 }
 dialog::backdrop { background:#050808ba }
-dialog .bar { padding:14px 18px 14px 24px }
-dialog form,#pairing,#notice { padding:0 24px 24px }
-#notice,#pairing { padding-top:16px }
+dialog .bar { padding:14px 18px 14px 24px; position:sticky; top:0; z-index:1; background:inherit }
+dialog form,#pairing,#notice,#sources { padding:0 24px 24px }
+#notice,#pairing,#sources { padding-top:16px }
+#sources h3 { font-size:17px }
+#sources h3 + p { margin-bottom:9px }
+#sources h3:nth-of-type(2) { border-top:1px solid var(--line); padding-top:16px }
+#sources label { margin-top:12px }
+.guides { display:flex; flex-wrap:wrap; gap:20px; margin-bottom:12px }
 label { font-size:13px; font-weight:540; display:block; margin-top:18px }
 select,input,code { width:100%; padding:11px 12px; margin-top:6px; display:block; background:#101415; border:1px solid #3a4342; border-radius:10px; font-size:14px }
 input,select { font-weight:400 }
@@ -107,7 +114,8 @@ code { font-size:13px; overflow-wrap:anywhere; user-select:all; margin:10px 0 }
   #finder { min-height:clamp(290px,42dvh,410px) }
   .glasses { width:min(57%,260px); margin:0 auto 3px }
   #idle { margin:22px 0 0; padding:20px 0 14px }
-  #idle h2 { font-size:21px; margin:0 0 15px }
+  #idle h2 { font-size:21px }
+  #idle p { margin:2px 14px 14px; font-size:13px }
   .actions { gap:8px }
   .actions button { padding:0 12px; height:43px; font-size:13px; gap:6px }
   .overlay { top:10px;left:11px;right:11px }
@@ -127,8 +135,11 @@ code { font-size:13px; overflow-wrap:anywhere; user-select:all; margin:10px 0 }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important } }
 
 
-#swap { width:min(42%,240px); margin:0; text-overflow:ellipsis; background:#0b0f10db }
-@media (max-width:530px) { .capture { flex-wrap:wrap } #swap { width:82% } }
+#swap { text-overflow:ellipsis }
+@media (max-width:350px) {
+  .actions button { padding:0 8px }
+  .actions button i { display:none }
+}
 [data-standalone] body { padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
 [data-standalone] #pairing h3 { font-size:17px; margin-top:10px }
 [data-standalone] #pairing p { margin:10px 0 15px }

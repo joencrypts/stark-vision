@@ -1,4 +1,4 @@
-// Blank Meta settings allow Meta AI Developer Mode in Debug. Release then uses the phone camera only.
+// Debug builds can register with Meta AI Developer Mode and blank Meta values.
 PRODUCT_BUNDLE_IDENTIFIER = com.joencrypts.starkvision
 META_APP_ID =
 META_CLIENT_TOKEN =

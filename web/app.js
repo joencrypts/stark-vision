@@ -4,6 +4,7 @@ const icons = {
   sliders: 'M3 7h3m6 0h9M3 17h9m6 0h3M12 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   expand:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
   camera:'M9 4h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h3ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+  glasses:'M2 14l2-8 2-2h2m14 10-2-8-2-2h-2M2 13q4-2 8 0v3q0 3-4 3t-4-3Zm12 0q4-2 8 0v3q0 3-4 3t-4-3Zm-4 1q2-2 4 0',
   image:'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M3 17l5-5 4 4 4-5 5 5M10 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0',
   capture:'M5 9V5h4m6 0h4v4m0 6v4h-4m-6 0H5v-4M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   x:'M6 6l12 12M6 18 18 6',
@@ -52,6 +53,9 @@ let state, stream, frame, conversation, active, recognition;
 let speak = false;
 let forget = false;
 const video = $('camera');
+const cameras = $('swap');
+let mediaVersion = 0;
+let starting = false;
 const dialog = $('dialog');
 const question = $('question');
 const modes = {
@@ -62,11 +66,10 @@ function displaySource() {
   const media = Boolean(stream || frame);
   $('idle').hidden = media;
   $('capture').hidden = !media;
-  $('swap').hidden = !stream || $('swap').options.length < 2;
+  $('change').hidden = !stream;
   $('freeze').hidden = !stream;
   video.hidden = !stream;
-  $('photo').hidden = !frame;
-  $('source').textContent = stream ? 'Camera live' : frame ? 'Still image' : 'Camera off';
+  $('source').textContent = stream ? stream.getVideoTracks()[0].label || 'Camera live' : frame ? 'Still image' : 'Camera off';
   $('led').classList.toggle('live', !!stream);
   $('payload').textContent = media ? 'One frame per message' : 'Text only';
   if (!state) return;
@@ -88,33 +91,79 @@ function displaySource() {
 }
 
 function closeMedia() {
+  mediaVersion++;
+  starting = false;
   if (stream) stream.getTracks().forEach(t => t.stop());
   video.srcObject = null;
   stream = frame = undefined;
-  $('photo').removeAttribute('src');
+  $('photo')?.remove();
   displaySource();
 }
 
-async function startCamera(deviceId) {
+async function chooseCamera() {
   closeMedia();
+  const version = mediaVersion;
   show('feedback');
+  openDialog('sources', 'Set up glasses');
+  cameras.replaceChildren(new Option('Choose a camera', ''));
+  cameras.disabled = true;
   $('start').disabled = true;
+  if (!navigator.mediaDevices?.getUserMedia) {
+    show('problem', 'Browser camera access is unavailable. Try importing a photo.');
+    return;
+  }
+  // Unsupported constraints can be silently ignored. Only offer named
+  // devices if the browser recognizes deviceId. Never start a probe stream.
+  const media = navigator.mediaDevices;
+  const devices = media.getSupportedConstraints?.().deviceId
+    ? await media.enumerateDevices?.().catch(() => []) : [];
+  if (version !== mediaVersion || !dialog.open || $('sources').hidden) return;
+  for (const device of devices || []) {
+    if (device.kind === 'videoinput' && device.deviceId && device.deviceId !== 'default' && device.label) {
+      cameras.add(new Option(device.label, device.deviceId));
+    }
+  }
+  cameras.add(new Option('Default camera on this device', ''));
+  cameras.disabled = false;
+}
+
+async function startCamera() {
+  if (starting || cameras.disabled || cameras.selectedIndex < 1) return;
+  const version = mediaVersion;
+  const id = cameras.value;
+  starting = cameras.disabled = $('start').disabled = true;
+  show('problem');
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: 'environment' } }), width: { ideal: 1920 } } });
-    if (document.hidden) return closeMedia();
-    stream.getVideoTracks()[0].onended = closeMedia;
+    const opened = await navigator.mediaDevices.getUserMedia({
+      audio: false, video: id ? { deviceId: { exact: id }, width: { ideal: 1920 } } : true,
+    });
+    if (version !== mediaVersion || document.hidden || !dialog.open || $('sources').hidden) {
+      opened.getTracks().forEach(t => t.stop());
+      if (version === mediaVersion) closeMedia();
+      return;
+    }
+    stream = opened;
+    const track = stream.getVideoTracks()[0];
+    if (id && track.getSettings().deviceId !== id) throw new Error('Unverified camera');
+    track.onended = () => {
+      if (version !== mediaVersion) return;
+      if (starting) dialog.close();
+      closeMedia();
+      show('feedback', 'Camera disconnected. Open Set up glasses to reconnect.');
+    };
     video.srcObject = stream;
     await video.play();
-    const cameras = (await navigator.mediaDevices.enumerateDevices()).filter(device => device.kind === 'videoinput');
-    if (!stream) return;
-    const current = stream.getVideoTracks()[0].getSettings().deviceId;
-    $('swap').replaceChildren(...cameras.map((device, i) =>
-      new Option(device.label || 'Camera ' + (i + 1), device.deviceId, false, current === device.deviceId)));
+    if (version !== mediaVersion) return;
+    if (document.hidden || !dialog.open || $('sources').hidden) return closeMedia();
+    starting = false;
+    dialog.close();
     displaySource();
   } catch {
+    if (version !== mediaVersion) return;
     closeMedia();
-    show('feedback', 'Camera unavailable. Check browser permission or open an image.');
-  } finally { $('start').disabled = false; }
+    cameras.disabled = $('start').disabled = false;
+    show('problem', 'Could not open that camera. Check the connection and browser permissions, or import a photo.');
+  }
 }
 
 function jpeg(source, w, h) {
@@ -132,13 +181,18 @@ function jpeg(source, w, h) {
 
 function still(data) {
   closeMedia();
-  $('photo').src = frame = data;
+  const photo = new Image();
+  photo.id = 'photo';
+  photo.alt = 'Selected frame';
+  photo.src = frame = data;
+  video.after(photo);
   displaySource();
   show('feedback');
 }
-$('start').onclick = () => startCamera();
+$('glasses').onclick = $('change').onclick = chooseCamera;
+$('start').onclick = startCamera;
 $('clear').onclick = closeMedia;
-$('swap').onchange = () => startCamera($('swap').value);
+cameras.onchange = () => { $('start').disabled = cameras.selectedIndex < 1; };
 $('freeze').onclick = () => {
   try { still(jpeg(video, video.videoWidth, video.videoHeight)); }
   catch (error) { show('feedback', error.message); }
@@ -151,9 +205,10 @@ $('file').onchange = async () => {
   if (!['image/jpeg','image/webp','image/png'].includes(file.type) || file.size > 20 * 1024 * 1024) {
     return show('feedback', 'Choose a JPEG, PNG or WebP under 20 MiB.');
   }
+  const version = ++mediaVersion;
   try {
     const bitmap = await createImageBitmap(file);
-    try { still(jpeg(bitmap, bitmap.width, bitmap.height)); }
+    try { if (version === mediaVersion) still(jpeg(bitmap, bitmap.width, bitmap.height)); }
     finally { bitmap.close(); }
   } catch { show('feedback', 'This image could not be opened. Try a different file.'); }
 };
@@ -200,7 +255,7 @@ async function send(mode = 'ask') {
   if (mode !== 'ask' && !stream && !frame) {
     question.value = text;
     question.focus();
-    return show('feedback', 'Choose a view, then send the question.');
+    return show('feedback', 'Import a photo or start a preview, then send your question.');
   }
   speechStop();
   show('feedback');
@@ -270,20 +325,27 @@ $('mic').onclick = () => {
   rec.start();
 };
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (stream) closeMedia(); speechStop(); }
+  if (document.hidden) {
+    if (starting && !$('sources').hidden) dialog.close();
+    if (stream || starting) closeMedia();
+    speechStop();
+  }
 });
 window.addEventListener('pagehide', closeMedia);
 
 function openDialog(id, title) {
-  ['config','pairing','notice'].forEach(name => $(name).hidden = id !== name);
+  ['config','pairing','notice','sources'].forEach(name => $(name).hidden = id !== name);
   show('title', title);
   show('problem');
   dialog.showModal();
 }
 $('close').onclick = $('ok').onclick = () => dialog.close();
 dialog.onclose = () => {
+  if (dialog.open) return;
+  if (starting) closeMedia();
   $('key').value = '';
   $('pairing').replaceChildren();
+  cameras.replaceChildren();
 };
 
 function fields() {
@@ -426,7 +488,7 @@ function renderPairing() {
   const panel = $('pairing');
   panel.replaceChildren();
   if (!state.links.length) {
-    panel.append(el('h3','This computer only'), el('p','To connect an iPhone or Meta glasses, restart the gateway on a trusted private network with this command.'),
+    panel.append(el('h3','This computer only'), el('p','For Meta glasses, pair in Meta AI and use the native app. To use this gateway from the iPhone app, restart it on a trusted private network.'),
       el('code','npm start -- --lan'), el('p','Reopen Pair device for the gateway address and token. LAN traffic is unencrypted. Use a trusted TLS certificate for encrypted pairing.'));
     panel.append(el('p','The iOS simulator can pair on this Mac using the address below.'), el('code', location.origin));
   } else {
@@ -458,7 +520,7 @@ function renderPairing() {
 $('pair').onclick = () => {
   if (standalone) {
     device.guide($('pairing'));
-    openDialog('pairing', 'Install & glasses');
+    openDialog('pairing', 'Install web app');
     return;
   }
   if (!state) return show('feedback','Gateway unavailable. Reload this page.');
@@ -489,7 +551,7 @@ try {
   state = await api('/admin/state');
   displaySource();
   if (standalone && location.hash === '#settings') await settings();
-  if (standalone && location.hash === '#glasses') $('pair').click();
+  if (location.hash === '#glasses') await chooseCamera();
   const result = !standalone && new URLSearchParams(location.search).get('connection');
   if (result) history.replaceState(null,'','/');
   if (result === 'failed') show('feedback','Sign-in was cancelled or the plan was unavailable. Check your account and try again in Settings.');

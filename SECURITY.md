@@ -2,6 +2,9 @@
 
 ## Standalone apps
 
+- A glasses preview stays on the device. **Capture frame** attaches one still for review. **Capture and send** sends it immediately with your prompt to the selected service. Neither app opens the phone camera on its own if the glasses disconnect. Check the audio output before playing a private answer aloud.
+- The personal iPhone build uses Bluetooth Classic for development. The Release build uses the glasses’ Wi-Fi connection and requires a provisioned app. Meta developer verification happens in Meta’s own service. Stark Vision never needs your identity documents or Apple password.
+
 - Use a separate, revocable provider key with minimum privileges and a spending limit where available. Never embed a shared key in code, APKs, application bundles or static files. An API key allows spending on its owner's account. Removing a local connection does not revoke a key at its provider.
 - The web app holds keys in tab memory until reload or page exit. Browser extensions, compromised site code or another user of the unlocked device could access a key. Only enter credentials in a trusted build on a private device. Check the URL and provider's guidance first. For high-value credentials, use a backend you control with separate limited access for each device.
 - The iPhone app uses a device-only Keychain record available while unlocked. Android encrypts profiles using a key in Android Keystore. Neither protects against a compromised runtime. Install only builds from trusted sources. Debug builds are intended for testing with disposable keys.

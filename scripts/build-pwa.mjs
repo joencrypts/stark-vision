@@ -28,7 +28,8 @@ const html = (await read('web/index.html')).toString()
     '<link rel="apple-touch-icon" href="./icons/mark-180.png">',
   ].join('\n  '))
   .replaceAll('href="/', 'href="./').replaceAll('src="/', 'src="./')
-  .replace('Pair device', 'Install & glasses')
+  .replace('Pair device', 'Install web app')
+  .replace('<!-- on-glasses -->', '<p>Already browsing on supported display glasses? <a href="./display.html">Open the experimental glasses view</a>.</p>')
   .replace('Choose model', 'Connect a model')
   .replace('These settings last until the gateway restarts.', 'The app holds keys in this tab’s memory. Reload to clear them. Use a separate, restricted key with a spending limit.');
 if (!html.includes('data-standalone')) throw new Error('Missing standalone entry point.');
@@ -38,6 +39,7 @@ for (const name of ['providers.mjs', 'config.mjs', 'chat.mjs']) await emit(name,
 for (const name of ['standalone.js', 'manifest.webmanifest', 'icons/mark-180.png', 'icons/mark-192.png', 'icons/mark-512.png']) {
   await emit(name, await read('pwa/' + name));
 }
+for (const name of ['display.html', 'display.css', 'display.js']) await emit(name, await read('display/' + name));
 const worker = (await read('pwa/sw.js')).toString();
 const version = digest.update(worker).digest('hex').slice(0, 20);
 await writeFile(new URL('sw.js', output), worker.replace('__VERSION__', version)

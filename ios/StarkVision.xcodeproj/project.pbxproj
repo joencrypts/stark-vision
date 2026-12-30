@@ -17,16 +17,19 @@
 		C88EF370318A69E1AF880160 /* Sheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6700FEDAD6DD8FE3C4612CF0 /* Sheets.swift */; };
 		E20FD7AF8E61B68C1B3D002B /* MWDATCore in Frameworks */ = {isa = PBXBuildFile; productRef = D2BD6FADE964D60970A3FB34 /* MWDATCore */; };
 		F281E63B7537DD2E6A4C0F9D /* Capture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E670BE9379AE7BF2A40B713 /* Capture.swift */; };
+		EB9CFE6C43F8036BF3AF7028 /* CaptureFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3302C1AC5AC384AE0E8A8420 /* CaptureFlow.swift */; };
 		F9021F243CE53504A7C4438B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1DF86AD8D40C2EC4FB11F549 /* Assets.xcassets */; };
 		FFBA220EE8F6752348E0638E /* Voice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78021ADD0691233BA5C1B338 /* Voice.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		6696B8CBC085286AACFBB350 /* Personal-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Personal-Info.plist"; sourceTree = "<group>"; };
 		0B0CC2BF82EA56BD9D41ADDB /* Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Session.swift; sourceTree = "<group>"; };
 		115282134011E31CD5067975 /* Glasses.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Glasses.entitlements; sourceTree = "<group>"; };
 		15388B64F8D88D831FD33E81 /* StarkVision.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = StarkVision.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1DF86AD8D40C2EC4FB11F549 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		1E670BE9379AE7BF2A40B713 /* Capture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Capture.swift; sourceTree = "<group>"; };
+		3302C1AC5AC384AE0E8A8420 /* CaptureFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureFlow.swift; sourceTree = "<group>"; };
 		2CABB6540E8EC88A2A9492E3 /* Local.xcconfig.example */ = {isa = PBXFileReference; path = Local.xcconfig.example; sourceTree = "<group>"; };
 		3A9701BDDE2E8407E836DB17 /* StarkVisionApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StarkVisionApp.swift; sourceTree = "<group>"; };
 		40E21F04E3324BA538434EB7 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -56,6 +59,7 @@
 			children = (
 				1DF86AD8D40C2EC4FB11F549 /* Assets.xcassets */,
 				1E670BE9379AE7BF2A40B713 /* Capture.swift */,
+				3302C1AC5AC384AE0E8A8420 /* CaptureFlow.swift */,
 				40E21F04E3324BA538434EB7 /* ContentView.swift */,
 				EE91FFF9FA7F3CCD4FEB32E1 /* DirectProvider.swift */,
 				D57EEFAE2886DE9BF796CF77 /* Gateway.swift */,
@@ -89,6 +93,7 @@
 			isa = PBXGroup;
 			children = (
 				115282134011E31CD5067975 /* Glasses.entitlements */,
+				6696B8CBC085286AACFBB350 /* Personal-Info.plist */,
 				2CABB6540E8EC88A2A9492E3 /* Local.xcconfig.example */,
 				913C343997E71F74CD34CAC0 /* ios */,
 				581DBD201C9B522FCD358263 /* StarkVision */,
@@ -173,6 +178,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F281E63B7537DD2E6A4C0F9D /* Capture.swift in Sources */,
+				EB9CFE6C43F8036BF3AF7028 /* CaptureFlow.swift in Sources */,
 				31A282ACD03DDBCD999D1EB9 /* ContentView.swift in Sources */,
 				705483532172E6623922B5A4 /* DirectProvider.swift in Sources */,
 				A0E36B594A5517E03567CE0B /* Gateway.swift in Sources */,
@@ -259,7 +265,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = StarkVision/Info.plist;
+				INFOPLIST_FILE = "Personal-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -340,6 +346,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = StarkVision/Info.plist;
+				CODE_SIGN_ENTITLEMENTS = Glasses.entitlements;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

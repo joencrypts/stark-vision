@@ -40,8 +40,13 @@ struct ConnectionSheet: View {
                 if let error { Text(error).font(.footnote).foregroundStyle(.orange) }
                 Section {
                     Toggle("Read replies aloud", isOn: $speakReplies)
+                    DisclosureGroup("Control the preview by voice") {
+                        Text("With iOS Voice Control on and this app open, try “Tap Start glasses preview” and “Tap Capture frame”. Say “Tap Send selected photo” only when you want to share it.")
+                            .font(.callout)
+                        Link("Set up Voice Control", destination: URL(string: "https://support.apple.com/guide/iphone/use-voice-control-iph2c21a3c88/ios")!)
+                    }
                 } footer: {
-                    Text("Hold to talk uses on-device Apple dictation. Review the text and tap Send when ready.")
+                    Text("Select your glasses in Control Center for audio. In glasses mode automatic playback requires Bluetooth. Hold to talk uses on-device Apple dictation.")
                 }
                 if session.hasConnection {
                     Section {

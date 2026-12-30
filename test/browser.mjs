@@ -54,10 +54,33 @@ try {
   await page.click('#settings');
   assert.equal(await page.inputValue('#key'), '');
   await page.click('#close');
+  await page.evaluate(() => {
+    const devices = navigator.mediaDevices;
+    const open = devices.getUserMedia.bind(devices);
+    window.captureRequests = [];
+    devices.getUserMedia = constraints => {
+      window.captureRequests.push(constraints);
+      return open(constraints);
+    };
+  });
+  await page.click('#glasses');
+  await page.locator('#sources a[href$="ios/README.md"]').waitFor();
+  await page.locator('#sources a[href$="android/META.md"]').waitFor();
+  assert.equal(await page.locator('#sources a[href$="display.html"]').count(), 0);
+  assert(await page.isDisabled('#start'));
+  await page.selectOption('#swap', { index: 1 });
+  const camera = await page.inputValue('#swap');
+  assert(camera, 'A named synthetic camera should be available');
+  assert.deepEqual(await page.evaluate(() => window.captureRequests), []);
   await page.click('#start');
   await page.locator('#camera').waitFor();
+  assert.deepEqual(await page.evaluate(() => window.captureRequests), [
+    { audio: false, video: { deviceId: { exact: camera }, width: { ideal: 1920 } } },
+  ]);
+  await page.evaluate(() => { window.track = document.querySelector('#camera').srcObject.getVideoTracks()[0]; });
   await page.click('#freeze');
   await page.locator('#photo').waitFor();
+  assert.equal(await page.evaluate(() => window.track.readyState), 'ended');
   assert.equal(requests.length, 0);
   await page.click('[data-mode=read]');
   await page.locator('.assistant span:text("Test response")').waitFor();
@@ -81,8 +104,56 @@ try {
   assert.match(requests[2].system, /Translate/);
   assert.equal(requests[2].history.length, 0);
   assert.equal(requests[2].images.length, 1);
+  await page.click('#clear');
+  await page.click('#glasses');
+  await page.selectOption('#swap', { index: 1 });
+  await page.click('#start');
+  await page.locator('#camera').waitFor();
+  await page.evaluate(() => {
+    document.querySelector('#camera').srcObject.getVideoTracks()[0].dispatchEvent(new Event('ended'));
+  });
+  await page.locator('#feedback:text("Camera disconnected")').waitFor();
+  assert.equal(await page.evaluate(() => document.querySelector('#camera').srcObject), null);
+  assert.equal(await page.evaluate(() => window.captureRequests.length), 2, 'Never fall back after disconnect');
+  await page.evaluate(() => {
+    navigator.mediaDevices.enumerateDevices = async () => [
+      { kind: 'audioinput', label: 'Microphone', deviceId: 'mic' },
+      { kind: 'videoinput', label: '', deviceId: 'redacted' },
+      { kind: 'videoinput', label: 'External glasses', deviceId: 'unplugged' },
+    ];
+  });
+  await page.click('#glasses');
+  await page.selectOption('#swap', 'unplugged');
+  assert.equal(await page.locator('#swap option').count(), 3);
+  await page.click('#start');
+  await page.locator('#problem:text("Could not open")').waitFor();
+  assert.equal(await page.evaluate(() => document.querySelector('#camera').srcObject), null);
+  assert.equal(await page.evaluate(() => window.captureRequests.length), 3, 'Never fall back after an exact camera fails');
+  await page.click('#close');
+  // Browsers can silently ignore unsupported constraints or finish asking
+  // for permission after the user has left the chooser.
+  await page.evaluate(() => {
+    const devices = navigator.mediaDevices;
+    devices.getSupportedConstraints = () => ({});
+    devices.getUserMedia = () => new Promise(resolve => {
+      window.finishPrompt = () => resolve({
+        getTracks: () => [{ stop() { window.stopped = true; } }],
+      });
+    });
+  });
+  await page.click('#glasses');
+  await page.selectOption('#swap', { label: 'Default camera on this device' });
+  assert.equal(await page.locator('#swap option').count(), 2);
+  await page.click('#start');
+  await page.click('#close');
+  await page.locator('#dialog').waitFor({ state: 'hidden' });
+  await page.click('#glasses');
+  await page.evaluate(() => window.finishPrompt());
+  await page.waitForFunction(() => window.stopped);
+  assert(await page.isDisabled('#start'));
+  assert.equal(await page.evaluate(() => document.querySelector('#camera').srcObject), null);
   assert.deepEqual(errors, []);
-  console.log('Browser passed: layouts, settings, pairing, preview, upload, messages and reset.');
+  console.log('Browser passed layouts, settings, pairing, explicit camera selection, disconnect, upload, messages and reset.');
 } finally {
   await browser?.close();
   app.close();
