@@ -2,7 +2,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createSettings, InputError } from './config.mjs';
 import { createChat } from './chat.mjs';
-import { complete, ProviderError } from './providers.mjs';
+import { complete, listLocalModels, ProviderError } from './providers.mjs';
 import { ChatGPTError } from './chatgpt.mjs';
 
 const assets = new Map([
@@ -101,6 +101,10 @@ export function createGateway({ origin, env = {}, chatgpt, provider = complete, 
     const owner = desktop ? 'desktop' : 'device';
     if (desktop) {
       if (route === 'GET /admin/state') return json(res, 200, state());
+      if (route === 'POST /admin/models') {
+        const input = await body(req);
+        return json(res, 200, { models: await listLocalModels(settings.connection(input)) });
+      }
       if (route === 'PUT /admin/config') {
         const input = await body(req);
         if (input.revision !== settings.current().revision) throw new InputError('Settings changed. Reload this page.', 409);

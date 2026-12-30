@@ -34,9 +34,18 @@ try {
   }
   await page.click('#pair');
   await page.locator('code:text("npm start")').waitFor();
+  await page.getByText('Reveal token').click();
+  await page.locator('#pairing code').last().waitFor();
+  assert.equal((await page.locator('#pairing code').last().innerText()).length, 32);
   await page.keyboard.press('Escape');
+  await page.locator('#pairing code').first().waitFor({ state: 'detached' });
   await page.click('#settings');
+  await page.route('**/admin/models', route => route.fulfill({ json: { models: ['local-vision'] } }));
+  await page.click('#discover');
+  await page.selectOption('#modelList', 'local-vision');
+  assert.equal(await page.inputValue('#modelField'), 'local-vision');
   await page.selectOption('#providerSelect', 'chatgpt');
+  assert.equal(await page.locator('#available').isVisible(), false);
   await page.locator('#login').waitFor();
   await page.selectOption('#providerSelect', 'openai');
   await page.fill('#key', 'synthetic-only');

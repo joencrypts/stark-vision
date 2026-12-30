@@ -277,6 +277,8 @@ function fields() {
   const id = $('providerSelect').value;
   const p = state.providers.find(p => p.id === id);
   const plan = id === 'chatgpt';
+  $('available').hidden = true;
+  $('discover').hidden = !p?.local;
   $('subscription').hidden = !plan;
   $('keyFields').hidden = plan;
   for (const field of ['modelField','base','key']) $(field).disabled = plan;
@@ -323,15 +325,38 @@ $('forget').onclick = () => {
   $('key').placeholder = 'Will clear on save';
   $('forget').hidden = true;
 };
-$('config').onsubmit = async event => {
-  event.preventDefault();
-  const provider = $('providerSelect').value;
-  const data = { provider, revision: state.revision };
-  if (provider !== 'chatgpt') {
-    data.model = $('modelField').value.trim();
+function connection() {
+  const data = { provider: $('providerSelect').value, revision: state.revision };
+  if (data.provider !== 'chatgpt') {
     if (!$('base').disabled) data.baseUrl = $('base').value.trim();
     if (forget || $('key').value) data.apiKey = $('key').value.trim();
   }
+  return data;
+}
+$('base').oninput = () => { $('available').hidden = true; };
+$('discover').onclick = async () => {
+  const data = connection();
+  $('discover').disabled = true;
+  $('available').hidden = true;
+  show('problem');
+  try {
+    const { models } = await api('/admin/models', 'POST', data);
+    if (!dialog.open || $('providerSelect').value !== data.provider || $('base').value.trim() !== data.baseUrl) return;
+    if (!models.length) return show('problem', 'No models found. Download or load a vision model first.');
+    const list = $('modelList');
+    list.replaceChildren(new Option('Choose a vision-capable model', ''), ...models.map(id => new Option(id, id)));
+    $('available').hidden = false;
+    list.focus();
+  } catch (error) { show('problem', error.message); }
+  finally { $('discover').disabled = false; }
+};
+$('modelList').onchange = () => {
+  if ($('modelList').value) $('modelField').value = $('modelList').value;
+};
+$('config').onsubmit = async event => {
+  event.preventDefault();
+  const data = connection();
+  if (data.provider !== 'chatgpt') data.model = $('modelField').value.trim();
   $('save').disabled = true;
   try {
     state = await api('/admin/config', 'PUT', data);
@@ -371,9 +396,10 @@ function renderPairing() {
   if (!state.links.length) {
     panel.append(el('h3','This computer only'), el('p','To connect an iPhone or Meta glasses, restart the gateway on a trusted private network with this command.'),
       el('code','npm start -- --lan'), el('p','Reopen Pair device for the gateway address and token. LAN traffic is unencrypted. Use a trusted TLS certificate for encrypted pairing.'));
-    return;
+    panel.append(el('p','The iOS simulator can pair on this Mac using the address below.'), el('code', location.origin));
+  } else {
+    panel.append(el('p','In the iPhone app, enter the address for your network and the pairing token. Only share it with devices you trust.'));
   }
-  panel.append(el('p','In the iPhone app, enter the address for your network and the pairing token. Only share it with devices you trust.'));
   for (const link of state.links) panel.append(el('code',link));
   if (state.links.some(link => link.startsWith('http:'))) panel.append(el('p','Unencrypted connection. Keep both devices on a trusted private network.'));
   const reveal = el('button','Reveal token');

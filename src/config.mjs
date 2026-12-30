@@ -40,21 +40,26 @@ export function createSettings(env, chatgpt) {
     const key = env[p.id.toUpperCase() + '_API_KEY'] || '';
     saved.set(p.id, { provider: p.id, model: p.model, baseUrl: p.baseUrl, apiKey: key });
   }
+  function connection(input) {
+    const id = input.provider;
+    const current = saved.get(id);
+    if (!current) throw new InputError('Select a supported provider.');
+    const baseUrl = validateEndpoint(id, field(input.baseUrl ?? current.baseUrl, 'API endpoint', 1024));
+    // Never reuse a key after a change of destination, even within a custom profile.
+    let apiKey = baseUrl === current.baseUrl ? current.apiKey : '';
+    if (input.apiKey !== undefined) apiKey = field(input.apiKey, 'API key', 8192);
+    if (apiKey && !/^[!-~]+$/.test(apiKey)) throw new InputError('Enter a valid API key.');
+    return { provider: id, baseUrl, apiKey };
+  }
   function select(input) {
     const id = input.provider;
     if (id === 'chatgpt') {
       if (!chatgpt.status().connected) throw new InputError('Connect your ChatGPT account first.', 409);
     } else {
-      const current = saved.get(id);
-      if (!current) throw new InputError('Select a supported provider.');
-      const model = field(input.model ?? current.model, 'model ID', 200);
+      const profile = connection(input);
+      const model = field(input.model ?? saved.get(id).model, 'model ID', 200);
       if (!model) throw new InputError('Enter a model ID with vision support.');
-      const baseUrl = validateEndpoint(id, field(input.baseUrl ?? current.baseUrl, 'API endpoint', 1024));
-      // Never reuse a key after a change of destination, even within a custom profile.
-      let apiKey = baseUrl === current.baseUrl ? current.apiKey : '';
-      if (input.apiKey !== undefined) apiKey = field(input.apiKey, 'API key', 8192);
-      if (apiKey && !/^[!-~]+$/.test(apiKey)) throw new InputError('Enter a valid API key.');
-      saved.set(id, { provider: id, model, baseUrl, apiKey });
+      saved.set(id, { ...profile, model });
     }
     active = id;
     revision++;
@@ -78,5 +83,5 @@ export function createSettings(env, chatgpt) {
     };
   }
   select({ provider: initial, model: env.VISION_MODEL, baseUrl: env.VISION_BASE_URL, apiKey: env.VISION_API_KEY });
-  return { select, current, describe, credentials: () => saved.get(active) };
+  return { select, current, describe, connection, credentials: () => saved.get(active) };
 }

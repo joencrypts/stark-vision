@@ -12,7 +12,7 @@ The project is checked in. After changing the source layout or build settings, u
 
 ## Pair with the gateway
 
-On your computer, configure a vision provider in the desktop page and open **Pair device**. A physical phone needs a reachable gateway address. The computer's loopback address works only for clients on that computer, including the simulator.
+On your computer, configure a vision provider in the desktop page and open **Pair device**. A physical phone needs a reachable gateway address. The computer's loopback address works only for clients on that computer, including the simulator. For that setup, use **Pair device → Reveal token** on the desktop with the displayed loopback address.
 
 - For HTTPS, run `npm start -- --cert fullchain.pem --key private-key.pem` from the repository root. By default the phone connects on port 8788. Its address must match the certificate and the iPhone must trust the chain. Certificate validation stays enabled.
 - For temporary testing on a trusted private network, run `npm start -- --lan`. Enter a private IPv4 address such as `http://192.168.1.12:8787`. Anyone who can monitor that network can read an unencrypted token, messages and images. Confirm the warning only on a trusted network. Never forward the port to the internet.

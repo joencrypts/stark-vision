@@ -4,6 +4,8 @@ Choose a provider on the computer running the gateway. **Use Ollama or LM Studio
 
 ## Local models
 
+In **Settings**, select Ollama or LM Studio and choose **Find local models**. The gateway requests the server’s model list on loopback without generating an answer or loading a photo. Select a model to fill its exact ID, then save. Some servers also list models that accept only text. Check the model card for image support and whether inference is local or proxied. You can always type a model ID manually.
+
 | Provider ID | Default model | API root on the gateway computer |
 | --- | --- | --- |
 | `ollama` | [`qwen3.5:4b-q4_K_M`](https://ollama.com/library/qwen3.5:4b-q4_K_M) | `http://127.0.0.1:11434/v1` |

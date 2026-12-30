@@ -110,6 +110,8 @@
       <label>Provider<select id="providerSelect"></select></label>
       <div id="keyFields">
         <label>Vision model ID<input id="modelField" required maxlength="200" spellcheck="false" autocomplete="off"></label>
+        <button id="discover" type="button" class="text">Find local models</button>
+        <label id="available" hidden>Available models<select id="modelList"></select></label>
         <label id="baseLabel">API base URL<input type="url" id="base" required spellcheck="false" autocomplete="off"></label>
         <label id="keyLabel">API key<input id="key" type="password" maxlength="8192" autocomplete="off" spellcheck="false"></label>
         <button id="forget" type="button" class="text">Forget saved key</button>

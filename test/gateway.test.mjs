@@ -345,3 +345,28 @@ test('the per-minute cap applies across listeners without blocking health checks
   await api('/health', device);
   assert.equal(calls.length, 30);
 });
+
+test('model discovery stays on loopback and never forwards saved credentials to a new endpoint', async t => {
+  const { api, pair } = await fixture(t, { env: { OLLAMA_API_KEY: apiKey } });
+  const calls = [];
+  const local = createServer((req, res) => {
+    calls.push([req.method, req.url, req.headers.authorization]);
+    res.setHeader('content-type', 'application/json');
+    const data = ['vision-b', null, 'vision-a', 'vision-a', 'unsafe\nid'].map(id => ({ id }));
+    res.end(JSON.stringify({ data }));
+  }).listen(0, '127.0.0.1');
+  t.after(() => { local.close(); local.closeAllConnections(); });
+  await once(local, 'listening');
+  const body = { provider: 'ollama', baseUrl: 'http://127.0.0.1:' + local.address().port + '/v1' };
+  const path = '/admin/models';
+  const before = await api('/admin/state');
+  await api(path, { device: true, token: await pair(), body }, 404);
+  await api(path, { body: { provider: 'openai' } }, 400);
+  await api(path, { body: { provider: 'ollama', baseUrl: 'https://example.invalid/v1' } }, 400);
+  assert.deepEqual(await api(path, { body }), { models: ['vision-a', 'vision-b'] });
+  await api(path, { body: { ...body, provider: 'lmstudio', apiKey: 'fixture' } });
+  assert.deepEqual(calls, [
+    ['GET', '/v1/models', undefined], ['GET', '/v1/models', 'Bearer fixture'],
+  ]);
+  assert.deepEqual(await api('/admin/state'), before);
+});

@@ -196,3 +196,22 @@ export async function complete({ provider, model, baseUrl, apiKey = '' }, input,
     throw new ProviderError(502, 'Could not get a valid response from the provider.');
   }
 }
+
+// Available on desktop only. Listing models never calls a hosted preset, sends
+// an image, or starts model inference. Some servers also list text-only models.
+export async function listLocalModels({ provider, baseUrl, apiKey = '' }, fetchImpl = fetch) {
+  if (!lookup(provider).local) throw new ProviderError(400, 'Choose Ollama or LM Studio.');
+  const root = validateEndpoint(provider, baseUrl);
+  const signal = AbortSignal.timeout(6000);
+  try {
+    const headers = apiKey ? { Authorization: 'Bearer ' + apiKey } : {};
+    const response = await fetchImpl(root + '/models', { headers, signal, redirect: 'error' });
+    const data = await readReply(response, signal);
+    const ids = data.data.map(item => item?.id)
+      .filter(id => typeof id === 'string' && id.trim() && id.length <= 200 && !/[\0-\x1f\x7f]/.test(id));
+    return [...new Set(ids)].sort().slice(0, 500);
+  } catch (error) {
+    if (error instanceof ProviderError) throw error;
+    throw new ProviderError(502, 'Start the local model server and check its API base URL.');
+  }
+}
