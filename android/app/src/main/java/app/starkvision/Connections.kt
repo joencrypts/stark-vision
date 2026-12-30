@@ -8,7 +8,9 @@ import android.text.InputType
 import android.text.TextWatcher
 import android.view.View
 import android.view.Window
+import android.view.WindowInsets
 import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.ScrollView
@@ -42,6 +44,12 @@ internal fun Activity.connections(vault: Vault, current: Profile?, apply: (Profi
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD or
             InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
     }, 6)
+    key.imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+    key.setOnEditorActionListener { field, action, _ ->
+        if (action != EditorInfo.IME_ACTION_DONE) return@setOnEditorActionListener false
+        field.windowInsetsController?.hide(WindowInsets.Type.ime())
+        true
+    }
     val note = column.place(label("", 13, muted), 9)
     val warning = column.place(label("", 14, 0xFFFFBBAA.toInt()), 8)
     var saved: Profile? = null
@@ -105,7 +113,22 @@ internal fun Activity.connections(vault: Vault, current: Profile?, apply: (Profi
         override fun onNothingSelected(parent: AdapterView<*>) = Unit
     }
     dialog.setOnDismissListener { key.setText("") }
-    dialog.setContentView(ScrollView(this).apply { addView(column) })
+    val form = ScrollView(this).apply {
+        addView(column)
+        setOnApplyWindowInsetsListener { view, insets ->
+            val keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
+            // A floating dialog can overlap only part of the keyboard. Give the
+            // form enough scroll range to reach Save even on a short screen.
+            view.setPadding(0, 0, 0, keyboard.coerceAtMost((view.height - key.height - actions.height).coerceAtLeast(0)))
+            if (keyboard > 0 && key.hasFocus()) {
+                post { scrollTo(0, (key.top - dp(36)).coerceAtLeast(0)) }
+            }
+            insets
+        }
+    }
+    dialog.setContentView(form)
+    @Suppress("DEPRECATION")
+    dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     dialog.show()
     dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels - dp(24), dp(500)), wrap)
 }

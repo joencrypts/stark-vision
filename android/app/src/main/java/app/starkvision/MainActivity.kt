@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var submit: Button
     private lateinit var remove: Button
     private lateinit var glassActions: LinearLayout
+    private lateinit var captureFrame: Button
     private lateinit var answerBox: LinearLayout
     private lateinit var answer: TextView
     private val controls = mutableListOf<View>()
@@ -81,9 +82,13 @@ class MainActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         render()
         glasses = GlassesAdapter(this, { info.text = it }, { data ->
-            glassActions.visibility = View.GONE
             loadPhoto { ImageDecoder.createSource(ByteBuffer.wrap(data)) }
-        }, ::preview)
+        }, ::preview) { state ->
+            // Failed authorization, disconnect and cancellation must all restore text-only chat.
+            glassActions.visibility = if (state == GlassesAdapter.State.IDLE) View.GONE else View.VISIBLE
+            captureFrame.isEnabled = state == GlassesAdapter.State.LIVE
+            captureFrame.alpha = if (captureFrame.isEnabled) 1f else 0.5f
+        }
         glasses.handleIntent(intent)
         speaker = TextToSpeech(this) { speechReady = it == TextToSpeech.SUCCESS }
         refresh()
@@ -152,12 +157,11 @@ class MainActivity : ComponentActivity() {
             if (photo != null) {
                 info.text = "Remove the attached photo to start a glasses preview."
             } else {
-                glassActions.visibility = View.VISIBLE
                 glasses.connect()
             }
         }
         glassActions = column.place(stack(true), 8).apply { visibility = View.GONE }
-        source(glassActions, "Capture frame") { glasses.capture() }
+        captureFrame = glassActions.place(action("Capture frame") { glasses.capture() }, width = 0, weight = 1f)
         glassActions.place(action("Stop preview") { stopPreview() }, width = 0, weight = 1f, gap = 8)
 
         val selectors = column.place(stack(true), 21)

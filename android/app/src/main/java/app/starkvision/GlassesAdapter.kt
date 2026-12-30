@@ -52,8 +52,11 @@ class GlassesAdapter(
     private val activity: ComponentActivity,
     private val onStatus: (String) -> Unit,
     private val onFrame: (ByteArray) -> Unit,
-    private val onPreview: (Bitmap?) -> Unit = {},
+    private val onPreview: (Bitmap?) -> Unit,
+    private val onState: (State) -> Unit,
 ) : DefaultLifecycleObserver {
+    enum class State { IDLE, CONNECTING, LIVE }
+
     private companion object {
         // DAT initialization belongs to the application, not each Activity recreation.
         var initialized = false
@@ -85,6 +88,7 @@ class GlassesAdapter(
         if (closed || connection?.isCompleted == false) return
         connection = activity.lifecycleScope.launch {
             try {
+                onState(State.CONNECTING)
                 authorize()
                 activity.lifecycle.withResumed { foregroundOnly = true }
                 stream()
@@ -103,6 +107,7 @@ class GlassesAdapter(
                 bluetoothAnswer = null
                 cameraAnswer = null
                 onPreview(null)
+                onState(State.IDLE)
             }
         }
     }
@@ -237,6 +242,7 @@ class GlassesAdapter(
             // The state flow initially replays STOPPED before the first start.
             var started = false
             stream.state.collect { state ->
+                onState(if (state == StreamState.STREAMING) State.LIVE else State.CONNECTING)
                 when (state) {
                     StreamState.STREAMING -> onStatus("Glasses live. Capture to select one photo.")
                     StreamState.PAUSED -> {
