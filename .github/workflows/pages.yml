@@ -27,6 +27,11 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    # Match the Playwright dependency in package-lock.json. The image includes
+    # Chromium, WebKit and their native libraries for Linux AMD64.
+    container:
+      image: mcr.microsoft.com/playwright@sha256:766137e2d9caad4744187e53cdc89320ba6f2eb57cff097374020944b44dd0a9 # v1.65.1-noble
+      options: --shm-size=1g
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,7 +42,6 @@ jobs:
           node-version: '24.x'
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npx --no-install playwright install --with-deps chromium webkit --only-shell
       - run: npm run test:pwa -- --webkit
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
