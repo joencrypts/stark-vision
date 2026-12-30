@@ -1,0 +1,126 @@
+import AVFoundation
+import Combine
+import Speech
+
+@MainActor
+final class Voice: ObservableObject {
+    @Published private(set) var listening = false
+    @Published private(set) var finishing = false
+    @Published private(set) var preparing = false
+    @Published var error: String?
+    private let synthesizer = AVSpeechSynthesizer()
+    private let engine = AVAudioEngine()
+    private var recognition: SFSpeechRecognitionTask?
+    private var recognizer: SFSpeechRecognizer?
+    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var hasTap = false
+    private var generation = UUID()
+
+    var busy: Bool { listening || finishing || preparing }
+
+    func begin(update: @escaping (String) -> Void) {
+        guard !busy else { return }
+        silence()
+        preparing = true
+        error = nil
+        let key = generation
+        Task {
+            let status: SFSpeechRecognizerAuthorizationStatus = await withCheckedContinuation { continuation in
+                SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
+            }
+            guard generation == key else { return }
+            guard status == .authorized else { fail("Allow Speech Recognition in Settings."); return }
+            guard let recognizer = SFSpeechRecognizer(locale: .current), recognizer.supportsOnDeviceRecognition,
+                  recognizer.isAvailable else {
+                fail("On-device dictation is unavailable for this language. Type your question instead.")
+                return
+            }
+            let granted = await AVAudioApplication.requestRecordPermission()
+            guard generation == key else { return }
+            guard granted else { fail("Allow Microphone in Settings."); return }
+
+            do {
+                let audio = AVAudioSession.sharedInstance()
+                try audio.setCategory(.playAndRecord, mode: .measurement, options: [.allowBluetooth, .defaultToSpeaker])
+                try audio.setActive(true)
+                let input = engine.inputNode
+                let format = input.outputFormat(forBus: 0)
+                guard format.sampleRate > 0, format.channelCount > 0 else {
+                    fail("No microphone is available."); return
+                }
+                let request = SFSpeechAudioBufferRecognitionRequest()
+                request.requiresOnDeviceRecognition = true
+                request.shouldReportPartialResults = true
+                self.request = request
+                self.recognizer = recognizer
+                input.installTap(onBus: 0, bufferSize: 1024, format: format) { @Sendable buffer, _ in
+                    request.append(buffer)
+                }
+                hasTap = true
+                engine.prepare()
+                try engine.start()
+                preparing = false
+                listening = true
+                recognition = recognizer.recognitionTask(with: request) { [weak self] result, failure in
+                    let text = result?.bestTranscription.formattedString
+                    let final = result?.isFinal == true
+                    Task { @MainActor in
+                        guard let self, self.generation == key else { return }
+                        if let text { update(text) }
+                        if final { self.cancel() }
+                        else if failure != nil { self.fail("Dictation stopped. Check the text before sending.") }
+                    }
+                }
+            } catch { fail("Could not start dictation. Check your audio input.") }
+        }
+    }
+
+    func finish() {
+        if preparing { cancel(); return }
+        guard listening else { return }
+        listening = false
+        finishing = true
+        let key = generation
+        closeInput()
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            if key == generation { cancel() }
+        }
+    }
+
+    func cancel() {
+        generation = UUID()
+        preparing = false
+        listening = false
+        finishing = false
+        closeInput()
+        recognition?.cancel()
+        recognition = nil
+        recognizer = nil
+    }
+
+    private func closeInput() {
+        if hasTap {
+            engine.stop()
+            engine.inputNode.removeTap(onBus: 0)
+            hasTap = false
+        }
+        request?.endAudio()
+        request = nil
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    private func fail(_ message: String) {
+        error = message
+        cancel()
+    }
+
+    func read(_ text: String) {
+        guard !busy else { return }
+        silence()
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
+        synthesizer.speak(AVSpeechUtterance(string: text))
+    }
+
+    func silence() { synthesizer.stopSpeaking(at: .immediate) }
+}

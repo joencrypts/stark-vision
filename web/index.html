@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>Stark Vision</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <h1><img src="/mark.svg" width="32" height="32" alt="">Stark Vision</h1>
+    <nav aria-label="Connections">
+      <button id="pair"><i data-icon="devices"></i><span>Pair device</span></button>
+      <button id="settings"><i data-icon="sliders"></i><span>Settings</span></button>
+    </nav>
+  </header>
+  <main>
+    <section class="view" aria-label="Frame preview">
+      <div id="finder">
+        <video playsinline muted id="camera" hidden></video>
+        <img id="photo" alt="Selected frame" hidden>
+        <div class="overlay">
+          <span class="indicator"><b id="led"></b><span id="source">Camera off</span></span>
+          <button id="expand" class="icon" aria-label="Toggle full screen" title="Full screen"><i data-icon="expand"></i></button>
+        </div>
+        <div id="idle">
+          <svg class="glasses" viewBox="0 0 500 238" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+              <linearGradient id="tint" x1="0" y1="0" x2=".8" y2=".92">
+                <stop stop-color="#6abfa6" stop-opacity=".18"/><stop offset="1" stop-color="#0e1a19" stop-opacity=".14"/>
+              </linearGradient>
+              <linearGradient id="rim" x1="0" y1=".1" x2="1" y2=".65">
+                <stop stop-color="#a1ffd7"/><stop offset=".44" stop-color="#62af99"/><stop offset=".8" stop-color="#a4f6db"/><stop offset="1" stop-color="#438571"/>
+              </linearGradient>
+              <path id="frame" fill-rule="evenodd" d="M37 92Q92 69 175 85Q201 93 219 93Q236 92 261 82Q339 54 421 76L420 106Q410 109 406 124L397 163Q390 192 357 201Q322 210 284 205Q259 202 247 169L232 128Q228 118 218 119Q205 120 202 132L190 170Q180 204 148 207Q97 213 73 191Q61 182 56 154L51 130Q49 119 39 116Z M66 111Q77 93 137 97Q174 98 184 112Q193 124 181 156Q171 186 155 191Q120 201 91 187Q75 181 70 157Q61 125 66 111Z M253 109Q266 89 332 86Q379 83 389 99Q396 111 382 158Q378 179 355 185Q316 198 286 190Q269 186 259 156Q246 121 253 109Z"/>
+            </defs>
+            <g stroke="#589481" stroke-width="1.3" stroke-linejoin="round">
+              <path fill="#132521" d="M42 96L205 23Q217 17 229 22L313 60Q324 66 327 75L309 79Q308 71 296 67L222 43L68 120Z"/>
+              <path d="M47 103L204 30Q217 24 229 29L308 63M85 110L222 43M165 45L186 59"/>
+              <path fill="#132521" d="M417 78L452 40Q460 31 449 27L365 15Q352 14 343 25L331 39Q329 45 337 44L353 32Q356 29 364 31L428 43L391 84Z"/>
+              <path d="M410 76L445 40Q449 36 441 34L367 21Q354 19 348 27M451 30L463 37Q467 42 462 50L422 104"/>
+              <path stroke="#6bba9f" d="M37 92L51 83Q117 60 183 77Q214 87 234 81Q351 44 425 67L437 62"/>
+            </g>
+            <path fill="url(#tint)" stroke="#508e7f" d="M51 102L118 88L196 103L181 183L137 205L82 194ZM241 102L321 78L405 86L384 177L326 200L271 193Z"/>
+            <use href="#frame" fill="#192d28" stroke="url(#rim)" stroke-width="1.6"/>
+            <g stroke="url(#rim)">
+              <path d="M38 99Q93 76 170 91Q205 100 219 99Q239 98 264 88Q337 61 421 82M62 112Q63 121 59 129M244 114Q245 125 249 138"/>
+              <path d="M91 166L131 111M103 166L137 119M276 152L312 104M283 155L299 134" opacity=".34"/>
+              <circle cx="53" cy="106" r="8"/><circle cx="53" cy="106" r="4"/>
+              <circle cx="405" cy="91" r="8"/><circle cx="405" cy="91" r="4" fill="#9cffd5"/>
+              <path d="M202 132Q217 113 232 128M395 109Q403 117 402 133M60 142L67 170Q74 195 103 199"/>
+            </g>
+          </svg>
+          <h2>Choose your view</h2>
+          <div class="actions">
+            <button class="primary" id="start"><i data-icon="camera"></i>Use camera</button>
+            <button id="upload"><i data-icon="image"></i>Open image</button>
+          </div>
+          <input id="file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+        </div>
+        <div class="capture" hidden id="capture">
+          <select id="swap" title="Camera source" aria-label="Camera source"></select>
+          <button id="freeze"><i data-icon="capture"></i>Freeze frame</button>
+          <button id="clear" class="icon" title="Close source" aria-label="Close source"><i data-icon="x"></i></button>
+        </div>
+      </div>
+      <button class="model" id="model">
+        <span class="chip"><i data-icon="chip"></i></span>
+        <span><strong id="provider">Choose model</strong><small id="modelId">Open settings</small></span>
+        <i data-icon="chevron"></i>
+      </button>
+    </section>
+    <section class="chat" aria-labelledby="threadTitle">
+      <div class="bar">
+        <h2 id="threadTitle">Conversation</h2>
+        <button class="icon" id="voice" aria-pressed="false" aria-label="Read answers aloud" title="Read answers aloud"><i data-icon="mute"></i></button>
+        <button class="icon" id="reset" title="New conversation" aria-label="New conversation"><i data-icon="new"></i></button>
+      </div>
+      <div id="scroll" tabindex="0" aria-label="Conversation history">
+        <div id="intro">
+          <h3>What would you like to know?</h3>
+          <p>Ask a question or try a shortcut.</p>
+          <button data-mode="describe"><i data-icon="focus"></i>Describe this scene<i data-icon="arrow"></i></button>
+          <button data-mode="read"><i data-icon="scan"></i>Read the text<i data-icon="arrow"></i></button>
+          <button data-mode="translate"><i data-icon="globe"></i>Translate to English<i data-icon="arrow"></i></button>
+        </div>
+        <div id="messages" role="log" aria-live="polite"></div>
+      </div>
+      <form id="composer">
+        <div id="feedback" role="status" hidden></div>
+        <div class="box">
+          <textarea id="question" rows="2" placeholder="Ask a question…" aria-label="Your question" maxlength="8000"></textarea>
+          <div class="controls">
+            <button type="button" class="icon" id="mic" aria-pressed="false" title="Dictate a question" aria-label="Dictate a question"><i data-icon="mic"></i></button>
+            <span id="payload">Text only</span>
+            <button id="send" class="icon primary" aria-label="Send question" title="Send question"><i data-icon="send"></i></button>
+          </div>
+        </div>
+        <p id="plan" hidden>Using ChatGPT plan · <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">Manage usage</a></p>
+      </form>
+    </section>
+  </main>
+  <footer><i data-icon="shield"></i><span id="privacy">The camera stays off until you start it.</span></footer>
+  <dialog id="dialog" aria-labelledby="title">
+    <div class="bar"><h2 id="title">Settings</h2><button id="close" class="icon" aria-label="Close"><i data-icon="x"></i></button></div>
+    <form id="config">
+      <label>Provider<select id="providerSelect"></select></label>
+      <div id="keyFields">
+        <label>Vision model ID<input id="modelField" required maxlength="200" spellcheck="false" autocomplete="off"></label>
+        <label id="baseLabel">API base URL<input type="url" id="base" required spellcheck="false" autocomplete="off"></label>
+        <label id="keyLabel">API key<input id="key" type="password" maxlength="8192" autocomplete="off" spellcheck="false"></label>
+        <button id="forget" type="button" class="text">Forget saved key</button>
+        <p id="hint"></p>
+      </div>
+      <div id="subscription" hidden>
+        <p>Eligible ChatGPT accounts can authorize use of their plan or credits for image and text requests.</p>
+        <label id="accounts">Account<select id="account"></select></label>
+        <button type="button" id="login">Continue with ChatGPT</button>
+        <button type="button" id="logout" class="text">Disconnect ChatGPT</button>
+        <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">Manage usage</a>
+      </div>
+      <p class="note">Changing the active connection starts a fresh conversation. These settings last until the gateway restarts.</p>
+      <button class="primary wide" id="save">Use this connection</button>
+    </form>
+    <div id="pairing" hidden></div>
+    <div id="notice" hidden><p>Eligible requests now use your ChatGPT plan or credits. You can review usage and limits in your <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">ChatGPT settings</a>.</p><button id="ok" class="primary wide">Got it</button></div>
+    <p id="problem" role="alert" hidden></p>
+  </dialog>
+</body>
+</html>

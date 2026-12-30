@@ -1,0 +1,9 @@
+// Copy to Local.xcconfig and fill in the values for your own app.
+// Use the callback scheme alone (no colon or slashes).
+DEVELOPMENT_TEAM =
+PRODUCT_BUNDLE_IDENTIFIER = com.joencrypts.starkvision
+META_CALLBACK_SCHEME = starkvision
+META_APP_ID =
+META_CLIENT_TOKEN =
+// Uncomment only with the corresponding networking capabilities in the provisioning profile.
+// CODE_SIGN_ENTITLEMENTS = Glasses.entitlements

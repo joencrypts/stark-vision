@@ -1,0 +1,24 @@
+{
+  "name": "stark-vision",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A personal vision assistant for smart glasses, phones and webcams.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node src/start.mjs",
+    "test": "node --test test/*.test.mjs",
+    "check": "node --check web/app.js && node --check src/start.mjs && npm test",
+    "test:browser": "node test/browser.mjs"
+  },
+  "dependencies": {
+    "eventsource-parser": "3.1.2",
+    "jose": "6.3.1"
+  },
+  "devDependencies": {
+    "playwright": "1.65.1"
+  }
+}
