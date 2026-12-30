@@ -65,13 +65,15 @@ def run(*args, **kwargs):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", help="UDID if more than one paired iPhone is connected")
-    parser.add_argument("--install", action="store_true", help="build, check, install and launch on the paired iPhone")
+    install = parser.add_mutually_exclusive_group()
+    install.add_argument("--install", action="store_true", help="build, check, install and launch on the paired iPhone")
+    install.add_argument("--confirm-install", action="store_true", help="ask before building for this exact iPhone")
     args = parser.parse_args()
     if "DEVELOPER_DIR" not in os.environ and DEVELOPER.is_dir():
         os.environ["DEVELOPER_DIR"] = str(DEVELOPER)
     if xcode_unavailable():
         raise SetupError("Finish installing Xcode from the Mac App Store. Open it once, set up iOS support "
-                         "and add your Apple Account in Xcode → Settings → Accounts.")
+                         "and add your Apple Account in Xcode → Settings → Apple Accounts.")
     with tempfile.TemporaryDirectory() as work:
         path = Path(work) / "devices.json"
         run("xcrun", "devicectl", "list", "devices", "--json-output", path, stdout=subprocess.DEVNULL)
@@ -88,7 +90,15 @@ def main():
     if product.get("CODE_SIGN_ENTITLEMENTS"):
         raise SetupError("Personal builds must use Bluetooth Classic. Remove local Wi-Fi entitlement overrides.")
     print("Bluetooth Classic Debug configuration selected.", flush=True)
-    if not args.install:
+    if args.confirm_install:
+        try:
+            choice = input("Build and install Stark Vision on this iPhone now? [y/N] ")
+        except EOFError:
+            choice = ""
+        if choice.strip().lower() not in ("y", "yes"):
+            print("No installation requested.")
+            return
+    elif not args.install:
         print("Check complete. Use --install to build and install. Meta AI permissions are checked in the app.")
         return
     # Provision through Xcode's UI. Never register devices or change the Apple account here.

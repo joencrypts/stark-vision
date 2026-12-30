@@ -34,14 +34,14 @@ The active connection and credential are saved together in this device’s Keych
 3. For personal development, select **Debug** and choose your **Personal Team** in Signing & Capabilities. The default Debug target uses Bluetooth Classic and does not request paid Wi-Fi capabilities. If upgrading an earlier checkout, remove any old `CODE_SIGN_ENTITLEMENTS` override from `Local.xcconfig`.
 4. Choose your iPhone as the destination and run from Xcode. The simulator can check the settings and text chat. Checking live camera, dictation and glasses requires a physical phone.
 
-For first-time provisioning, add your Apple Account in **Xcode → Settings → Accounts**, connect your unlocked iPhone by USB, trust the Mac and select it as the run destination. If prompted on your iPhone, go to **Settings → Privacy & Security → Developer Mode** and follow Apple's restart and confirmation steps. After provisioning, the commands below run from the repository root. They never install a simulator build or register a device with Apple. If several phones are paired, add `--device` and your phone's UDID.
+For first-time provisioning, add your Apple Account in **Xcode → Settings → Apple Accounts**, connect your unlocked iPhone by USB, trust the Mac and select it as the run destination. If prompted on your iPhone, go to **Settings → Privacy & Security → Developer Mode** and follow Apple's restart and confirmation steps. After provisioning, the commands below run from the repository root. They never install a simulator build or register a device with Apple. If several phones are paired, add `--device` and your phone's UDID.
 
 ```sh
 python3 scripts/iphone.py
 python3 scripts/iphone.py --install
 ```
 
-The first command checks Xcode, the connected iPhone and signing configuration. The second builds, verifies the signature and Bluetooth configuration, then installs and launches the app. A successful launch still needs the Meta AI steps above.
+The first command checks Xcode, the connected iPhone and signing configuration. The second builds, verifies the signature and Bluetooth configuration, then installs and launches the app. Use `--confirm-install` instead of `--install` to confirm before building for the selected phone. A successful launch still needs the Meta AI steps above.
 
 The project is checked in. After changing the source layout or build settings, update `project.yml` and run `xcodegen generate` from this folder. The checked-in project was generated with XcodeGen 2.49.1. Run `swift Tools/Icon.swift` to regenerate the app icon.
 
