@@ -11,6 +11,7 @@
 		1D6A36295FE6823B2057C294 /* StarkVisionApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A9701BDDE2E8407E836DB17 /* StarkVisionApp.swift */; };
 		28FDE342F92159F453A659B2 /* MWDATCamera in Frameworks */ = {isa = PBXBuildFile; productRef = 3BC66FFF4559C45FF357050F /* MWDATCamera */; };
 		31A282ACD03DDBCD999D1EB9 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40E21F04E3324BA538434EB7 /* ContentView.swift */; };
+		705483532172E6623922B5A4 /* DirectProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE91FFF9FA7F3CCD4FEB32E1 /* DirectProvider.swift */; };
 		A0E36B594A5517E03567CE0B /* Gateway.swift in Sources */ = {isa = PBXBuildFile; fileRef = D57EEFAE2886DE9BF796CF77 /* Gateway.swift */; };
 		A93CB94D5F644F751F367FB7 /* PairingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E773FF04C9973E18B383F6F /* PairingStore.swift */; };
 		C88EF370318A69E1AF880160 /* Sheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6700FEDAD6DD8FE3C4612CF0 /* Sheets.swift */; };
@@ -34,6 +35,7 @@
 		78021ADD0691233BA5C1B338 /* Voice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Voice.swift; sourceTree = "<group>"; };
 		D57EEFAE2886DE9BF796CF77 /* Gateway.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Gateway.swift; sourceTree = "<group>"; };
 		E1695857A0339DEA025DBD92 /* Settings.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Settings.xcconfig; sourceTree = "<group>"; };
+		EE91FFF9FA7F3CCD4FEB32E1 /* DirectProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectProvider.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -55,6 +57,7 @@
 				1DF86AD8D40C2EC4FB11F549 /* Assets.xcassets */,
 				1E670BE9379AE7BF2A40B713 /* Capture.swift */,
 				40E21F04E3324BA538434EB7 /* ContentView.swift */,
+				EE91FFF9FA7F3CCD4FEB32E1 /* DirectProvider.swift */,
 				D57EEFAE2886DE9BF796CF77 /* Gateway.swift */,
 				5E773FF04C9973E18B383F6F /* PairingStore.swift */,
 				0B0CC2BF82EA56BD9D41ADDB /* Session.swift */,
@@ -171,6 +174,7 @@
 			files = (
 				F281E63B7537DD2E6A4C0F9D /* Capture.swift in Sources */,
 				31A282ACD03DDBCD999D1EB9 /* ContentView.swift in Sources */,
+				705483532172E6623922B5A4 /* DirectProvider.swift in Sources */,
 				A0E36B594A5517E03567CE0B /* Gateway.swift in Sources */,
 				A93CB94D5F644F751F367FB7 /* PairingStore.swift in Sources */,
 				1230A5E6AAB129D618035AFB /* Session.swift in Sources */,

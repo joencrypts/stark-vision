@@ -1,4 +1,4 @@
-// Leave Meta credentials empty for the phone-only configuration.
+// Blank Meta settings allow Meta AI Developer Mode in Debug. Release then uses the phone camera only.
 PRODUCT_BUNDLE_IDENTIFIER = com.joencrypts.starkvision
 META_APP_ID =
 META_CLIENT_TOKEN =

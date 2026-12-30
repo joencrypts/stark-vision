@@ -94,7 +94,20 @@ private struct ChatBody: Encodable {
 
 private struct ErrorBody: Decodable { let error: String }
 
-private final class BlockRedirects: NSObject, URLSessionTaskDelegate {
+final class BlockRedirects: NSObject, URLSessionTaskDelegate {
+    static func session(protocols: [AnyClass]? = nil) -> URLSession {
+        let config = URLSessionConfiguration.ephemeral
+        if let protocols { config.protocolClasses = protocols }
+        config.urlCache = nil
+        config.httpCookieStorage = nil
+        config.urlCredentialStorage = nil
+        config.httpShouldSetCookies = false
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.timeoutIntervalForRequest = 90
+        config.timeoutIntervalForResource = 120
+        return URLSession(configuration: config, delegate: BlockRedirects(), delegateQueue: nil)
+    }
+
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest,
@@ -119,15 +132,7 @@ final class Gateway {
         }
         self.origin = origin
         self.token = token
-        let config = URLSessionConfiguration.ephemeral
-        config.urlCache = nil
-        config.httpCookieStorage = nil
-        config.urlCredentialStorage = nil
-        config.httpShouldSetCookies = false
-        config.requestCachePolicy = .reloadIgnoringLocalCacheData
-        config.timeoutIntervalForRequest = 90
-        config.timeoutIntervalForResource = 120
-        session = URLSession(configuration: config, delegate: BlockRedirects(), delegateQueue: nil)
+        session = BlockRedirects.session()
     }
 
     deinit { session.invalidateAndCancel() }
@@ -141,7 +146,7 @@ final class Gateway {
         return health
     }
 
-    func send(_ text: String, image: Data?, conversationID: String?, mode: VisionMode, revision: Int? = nil) async throws -> GatewayReply {
+    static func validate(text: String, image: Data?) throws {
         guard text.utf16.count <= 8000, image != nil || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw GatewayError("Add a frame or a message of up to 8,000 characters.")
         }
@@ -149,6 +154,10 @@ final class Gateway {
             !image.starts(with: [0xff, 0xd8, 0xff]) || !image.suffix(2).elementsEqual([0xff, 0xd9]) {
             throw GatewayError("Choose a JPEG frame of 4 MiB or less.")
         }
+    }
+
+    func send(_ text: String, image: Data?, conversationID: String?, mode: VisionMode, revision: Int? = nil) async throws -> GatewayReply {
+        try Self.validate(text: text, image: image)
         var request = makeRequest("chat", method: "POST")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let body = ChatBody(text: text, images: image.map { [$0] } ?? [],

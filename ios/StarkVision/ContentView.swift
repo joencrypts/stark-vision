@@ -6,7 +6,7 @@ struct ContentView: View {
     @StateObject private var camera = Capture()
     @StateObject private var voice = Voice()
     @AppStorage("speakReplies") private var speakReplies = false
-    @State private var pairing = false
+    @State private var showConnection = false
     @State private var history = false
     @GestureState private var holding = false
     @FocusState private var composing: Bool
@@ -16,7 +16,7 @@ struct ContentView: View {
             header
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    if !session.paired {
+                    if !session.hasConnection {
                         connectionPrompt
                     } else if !session.ready && !session.busy {
                         Button(session.health == nil ? "Retry connection" : "Finish setup on your computer, then refresh") {
@@ -78,7 +78,7 @@ struct ContentView: View {
             }
             if value == .background { session.cancel() }
         }
-        .sheet(isPresented: $pairing) { ConnectionSheet(session: session, speakReplies: $speakReplies) }
+        .sheet(isPresented: $showConnection) { ConnectionSheet(session: session, speakReplies: $speakReplies) }
         .sheet(isPresented: $history) { HistorySheet(session: session, voice: voice) }
     }
 
@@ -89,11 +89,14 @@ struct ContentView: View {
                 .foregroundStyle(Palette.mint)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Stark Vision").font(.title2.bold())
-                if let status = session.health {
+                if let profile = session.profile {
+                    Text("\(profile.provider.preset.name) · \(profile.model)")
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                } else if let status = session.health {
                     Text(status.configured ? "\(status.provider) · \(status.model)" : "Provider setup needed")
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 } else {
-                    Text(session.paired ? "Gateway offline" : "Not paired")
+                    Text(session.hasConnection ? "Gateway offline" : "Choose a provider")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -102,9 +105,9 @@ struct ContentView: View {
                 endCapture()
                 history = true
             }
-            Button("Connection and voice", systemImage: "slider.horizontal.3") {
+            Button("Provider and voice", systemImage: "slider.horizontal.3") {
                 endCapture()
-                pairing = true
+                showConnection = true
             }
         }
         .buttonStyle(.borderless)
@@ -115,10 +118,10 @@ struct ContentView: View {
 
     private var connectionPrompt: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Connect your computer").font(.title3.bold())
-            Text("Open Stark Vision on your computer to get the gateway address and pairing token.")
+            Text("Add your API key").font(.title3.bold())
+            Text("Choose a vision model. Questions and attached images go straight from this iPhone to your provider.")
                 .foregroundStyle(.secondary).font(.callout)
-            Button("Pair this iPhone") { endCapture(); pairing = true }
+            Button("Choose provider") { endCapture(); showConnection = true }
                 .buttonStyle(PrimaryAction())
         }
     }
@@ -166,6 +169,10 @@ struct ContentView: View {
                         .buttonStyle(PrimaryAction()).disabled(camera.preview == nil)
                     }
                 } else if camera.source == .glasses && !camera.registered {
+                    if camera.developerGlasses {
+                        Text("Use a verified Meta developer account and enable Developer Mode for your glasses in Meta AI.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                     Button(camera.registering ? "Waiting for Meta AI…" : "Connect in Meta AI") {
                         Task { await camera.register() }
                     }

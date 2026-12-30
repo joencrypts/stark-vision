@@ -1,0 +1,45 @@
+name: iOS
+
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    name: iOS simulator
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test direct inference, key isolation and gateway pairing
+        run: bash ios/Tests/check.sh
+      - name: Build Stark Vision without signing
+        run: |
+          xcodebuild -project ios/StarkVision.xcodeproj \
+            -scheme StarkVision \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/StarkVision" \
+            CODE_SIGNING_ALLOWED=NO build
+          ditto -c -k --sequesterRsrc --keepParent \
+            "$RUNNER_TEMP/StarkVision/Build/Products/Debug-iphonesimulator/StarkVision.app" \
+            "$RUNNER_TEMP/StarkVision-simulator.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: StarkVision-iOS-Simulator
+          path: ${{ runner.temp }}/StarkVision-simulator.zip
+          retention-days: 14
+          if-no-files-found: error

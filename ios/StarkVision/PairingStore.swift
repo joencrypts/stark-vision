@@ -13,6 +13,19 @@ struct Pairing: Codable {
     }
 }
 
+enum SavedConnection: Codable {
+    case direct(DirectAccount)
+    case gateway(Pairing)
+
+    static func decode(_ data: Data) throws -> SavedConnection {
+        let decoder = JSONDecoder()
+        if let current = try? decoder.decode(Self.self, from: data) { return current }
+        // The first iOS release stored an unwrapped Pairing at this Keychain account.
+        if let legacy = try? decoder.decode(Pairing.self, from: data) { return .gateway(legacy) }
+        throw GatewayError("The saved connection is invalid. Add your provider again.")
+    }
+}
+
 enum PairingStore {
     private static var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
@@ -20,7 +33,7 @@ enum PairingStore {
          kSecAttrAccount as String: "gateway-pairing"]
     }
 
-    static func load() throws -> Pairing? {
+    static func load() throws -> SavedConnection? {
         var lookup = query
         lookup[kSecReturnData as String] = true
         lookup[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -30,12 +43,12 @@ enum PairingStore {
         guard status == errSecSuccess, let data = item as? Data else {
             throw GatewayError("Unlock your phone to access the saved connection.")
         }
-        return try JSONDecoder().decode(Pairing.self, from: data)
+        return try SavedConnection.decode(data)
     }
 
-    static func save(_ pairing: Pairing) throws {
+    static func save(_ connection: SavedConnection) throws {
         let fields: [String: Any] = [
-            kSecValueData as String: try JSONEncoder().encode(pairing),
+            kSecValueData as String: try JSONEncoder().encode(connection),
             kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         ]
         var status = SecItemUpdate(query as CFDictionary, fields as CFDictionary)

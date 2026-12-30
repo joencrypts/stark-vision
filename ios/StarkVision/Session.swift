@@ -11,6 +11,7 @@ struct Turn: Identifiable {
 
 @MainActor
 final class Session: ObservableObject {
+    @Published private(set) var profile: DirectProfile?
     @Published private(set) var health: GatewayHealth?
     @Published private(set) var address = ""
     @Published private(set) var busy = false
@@ -20,24 +21,47 @@ final class Session: ObservableObject {
     @Published var attachment: Data?
     @Published var message: String?
     private var conversationID: String?
+    private var account: DirectAccount?
     private var gateway: Gateway?
     private var request: Task<Void, Never>?
     private var generation = UUID()
 
-    var paired: Bool { gateway != nil }
-    var ready: Bool { health?.configured == true }
+    var usesGateway: Bool { gateway != nil }
+    var hasConnection: Bool { account != nil || usesGateway }
+    var ready: Bool { account != nil || health?.configured == true }
     var canSend: Bool {
         ready && !busy && (attachment != nil || !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
     func restore() {
-        guard gateway == nil, !busy else { return }
+        guard !hasConnection, !busy else { return }
         do {
-            guard let pairing = try PairingStore.load() else { return }
-            gateway = try pairing.gateway()
-            address = pairing.address
-            refresh()
+            switch try PairingStore.load() {
+            case .direct(let saved):
+                account = saved
+                profile = saved.profile
+            case .gateway(let pairing):
+                gateway = try pairing.gateway()
+                address = pairing.address
+                refresh()
+            case nil: break
+            }
         } catch { message = error.localizedDescription }
+    }
+
+    func useProvider(_ provider: DirectProvider, model: String, base: String, key: String,
+                     trustCustom: Bool, keepKey: Bool) throws {
+        let next = try DirectAccount(provider: provider, model: model, address: base, key: key,
+                                     trustCustom: trustCustom, keeping: keepKey ? account : nil)
+        try PairingStore.save(.direct(next))
+        cancel()
+        if profile != next.profile || !keepKey || !key.isEmpty { resetConversation() }
+        gateway = nil
+        address = ""
+        health = nil
+        message = nil
+        account = next
+        profile = next.profile
     }
 
     func pair(address raw: String, token: String, allowHTTP: Bool) async throws {
@@ -48,9 +72,11 @@ final class Session: ObservableObject {
         let connection = try pairing.gateway()
         let status = try await connection.health()
         try Task.checkCancellation()
-        try PairingStore.save(pairing)
+        try PairingStore.save(.gateway(pairing))
         cancel()
         resetConversation()
+        account = nil
+        profile = nil
         gateway = connection
         address = pairing.address
         health = status
@@ -68,25 +94,33 @@ final class Session: ObservableObject {
     }
 
     func send(onAnswer: @escaping (String) -> Void) {
-        guard canSend, let gateway else { return }
+        guard canSend else { return }
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         let image = attachment
         let question = text.isEmpty ? mode.prompt : text
         run {
-            let reply = try await gateway.send(question, image: image, conversationID: self.conversationID,
-                                               mode: self.mode, revision: self.health?.revision)
-            try Task.checkCancellation()
-            self.conversationID = reply.conversationID
-            self.history.append(Turn(question: question, hadImage: image != nil,
-                                     answer: reply.text, model: reply.model))
+            let turn: Turn
+            if let account = self.account {
+                let answer = try await account.send(text: question, image: image, mode: self.mode,
+                                                    history: self.history)
+                try Task.checkCancellation()
+                turn = Turn(question: question, hadImage: image != nil, answer: answer, model: account.model)
+            } else if let gateway = self.gateway {
+                let reply = try await gateway.send(question, image: image, conversationID: self.conversationID,
+                                                   mode: self.mode, revision: self.health?.revision)
+                try Task.checkCancellation()
+                self.conversationID = reply.conversationID
+                turn = Turn(question: question, hadImage: image != nil, answer: reply.text, model: reply.model)
+            } else { return }
+            self.history.append(turn)
             self.draft = ""
             self.attachment = nil
-            onAnswer(reply.text)
+            onAnswer(turn.answer)
         }
     }
 
     func clear() {
-        guard let gateway, let conversationID else { resetConversation(); return }
+        guard let gateway, let conversationID else { resetConversation(); message = nil; return }
         run {
             try await gateway.clear(conversationID)
             try Task.checkCancellation()
@@ -97,6 +131,8 @@ final class Session: ObservableObject {
     func forget() throws {
         try PairingStore.forget()
         cancel()
+        account = nil
+        profile = nil
         gateway = nil
         address = ""
         health = nil

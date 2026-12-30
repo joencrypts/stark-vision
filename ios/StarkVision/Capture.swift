@@ -80,10 +80,21 @@ final class Capture: ObservableObject {
     private var frameTime: TimeInterval = 0
     private var configured = false
     private let settings = Bundle.main.object(forInfoDictionaryKey: "MWDAT") as? [String: Any]
+    var developerGlasses: Bool {
+        #if DEBUG
+        let appID = settings?["MetaAppID"] as? String ?? ""
+        return appID.isEmpty || appID == "0"
+        #else
+        return false
+        #endif
+    }
+
     var glassesEnabled: Bool {
-        guard let appID = settings?["MetaAppID"] as? String,
-              let token = settings?["ClientToken"] as? String else { return false }
-        return !appID.isEmpty && !token.isEmpty && !appID.contains("$(") && !token.contains("$(")
+        if developerGlasses { return true }
+        guard let appID = settings?["MetaAppID"] as? String, appID != "0",
+              let token = settings?["ClientToken"] as? String,
+              let team = settings?["TeamID"] as? String else { return false }
+        return [appID, token, team].allSatisfy { !$0.isEmpty && !$0.contains("$(") }
     }
 
     func select(_ newSource: CameraSource) {
@@ -95,7 +106,7 @@ final class Capture: ObservableObject {
     private func configureGlasses() {
         guard !configured else { return }
         guard glassesEnabled else {
-            message = "Set the Meta credentials in Local.xcconfig to enable glasses."
+            message = "Glasses need a configured Meta app and Apple team, or a Debug build with Meta AI Developer Mode."
             return
         }
         do {
