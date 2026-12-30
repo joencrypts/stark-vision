@@ -2,7 +2,7 @@
 
 Use this interface from a trusted native app, command line or wearable bridge. The gateway expects a still JPEG and optional text. It does not expose a continuous stream. Browser access from other websites is blocked.
 
-Start the [gateway](../README.md#connect-an-iphone-or-glasses), choose a provider and open **Pair device**. Treat the token like a password. It grants access to the selected provider and its billing allowance. Each gateway launch creates a new token. **Revoke all device access** invalidates it and clears conversations.
+Start the [gateway](../README.md#optional-desktop-gateway), choose a provider and open **Pair device**. Treat the token like a password. It grants access to the selected provider and its billing allowance. Each gateway launch creates a new token. **Revoke all device access** invalidates it and clears conversations.
 
 ## Requests
 

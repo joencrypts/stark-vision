@@ -1,6 +1,17 @@
 # Providers for Stark Vision
 
-Choose a provider on the computer running the gateway. **Use Ollama or LM Studio with a downloaded model to keep inference on that computer.** A cloud provider receives the current JPEG, the prompt and recent text turns. A custom proxy receives the same data and any key you configure for it. Check the service's data handling and usage charges before sending a frame.
+Choose a provider in [iPhone Direct mode](../ios/README.md), [Android Settings](../android/README.md) or the [web app](pwa.md). Each can make its own HTTPS requests over Wi-Fi or cellular. The optional desktop gateway adds local inference and ChatGPT plan sign-in. A cloud provider receives the current JPEG, the prompt and recent text turns. A custom proxy receives the same data and any key you configure for it. Check the service's data handling and usage charges before sending a frame.
+
+## Where to add your key
+
+| App | Action | Persistence |
+| --- | --- | --- |
+| iOS | Choose provider → Direct | One connection in device-only Keychain |
+| Android | Settings → Provider | One encrypted connection per provider using Android Keystore |
+| Web app | Connect a model | Tab memory, cleared on reload |
+| Optional desktop | Settings | Process memory, with optional local environment defaults |
+
+Verify the displayed destination and choose a restricted key with limited spend. The app does not supply a shared key. Billing and model support depend on your API account. A custom endpoint can be used without a token if that service allows anonymous access.
 
 ## Local models
 
@@ -15,7 +26,7 @@ For **Ollama**, run `ollama pull qwen3.5:4b-q4_K_M` once. Start the Ollama app o
 
 For **LM Studio**, download a vision model, load it and start the local server in the Developer tab. Copy its model identifier into Stark Vision if it differs from the default. Use your server's token if authentication is enabled. [LM Studio server setup](https://lmstudio.ai/docs/developer/core/server) · [Chat Completions](https://lmstudio.ai/docs/developer/openai-compat/chat-completions)
 
-The local presets accept `127.0.0.1`, `localhost` and `[::1]`. A phone connects to the gateway. It does not need a separate model installation.
+The local presets accept `127.0.0.1`, `localhost` and `[::1]`. To use these computer-hosted models on an iPhone, pair it using [Desktop mode](../ios/README.md#optional-desktop-gateway). The standalone apps do not start a local model runtime.
 
 ## Hosted APIs
 
@@ -37,10 +48,11 @@ Choose the GLM preset matching the account that issued your key. The internation
 
 Select `custom`, supply the model ID and enter the API root, for example `https://vision.example.com/v1`. Stark Vision adds `/chat/completions`. The server must accept OpenAI-style `image_url` blocks containing JPEG data URLs and return a nonstreaming assistant message. A supplied key goes in the Bearer authorization header.
 
-Use HTTPS for remote endpoints. Plain HTTP is allowed only on loopback. URLs containing credentials, query parameters or fragments are rejected. Redirects fail without forwarding your key or frame.
+Use HTTPS for remote endpoints. Only the optional desktop gateway allows loopback HTTP. Standalone apps require HTTPS. URLs containing credentials, query parameters or fragments are rejected. Redirects fail without forwarding your key or frame.
 
 ## Troubleshooting
 
+- **Works in a native app but fails in a browser.** The API must allow cross-origin requests from the web app. GLM and Grok endpoints can block these requests. Use the native app if your provider restricts browser access. Never share credentials with an untrusted proxy.
 - **A text prompt works but a photo fails.** Verify image input support for the exact model and endpoint. Try one smaller JPEG.
 - **The service rejects a key.** Check the selected region, model access and API balance. Never include a key in the URL or in a bug report.
 - **A local model times out.** Load it first or switch to a smaller vision model. The adapter allows 90 seconds per request and up to 1 MiB of response data. It does not retry automatically.

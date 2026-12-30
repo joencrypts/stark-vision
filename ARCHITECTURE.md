@@ -1,19 +1,29 @@
 # Architecture
 
 ```text
-Browser camera or file ── loopback ──┐
-                                      ├── Gateway ── One selected vision provider
-iPhone or Meta DAT ── device token ──┘                    │
-                                               Local or hosted inference
+iOS       · phone or Meta camera  ─┐
+Android   · phone, photo or Meta  ─┼─ HTTPS ── Selected model API
+Web app   · camera or photo       ─┘
+
+Optional desktop path
+Browser on desktop ── loopback ────┐
+                                   ├─ Gateway ── Local model, ChatGPT or hosted API
+Paired iPhone or wearable ── TLS ──┘
 ```
 
-## Capture
+## Standalone mode
 
-[The web client](web/app.js) requests camera permission on demand. A canvas re-encodes each attachment as a JPEG up to 1,600 pixels on its longest side. Hiding the page stops the camera. Speech recognition creates editable text, and spoken playback is optional.
+[The iOS client](ios/StarkVision) uses AVFoundation and Meta Wearables DAT. A user selects one frame, then sends it using an ephemeral URLSession. [DirectProvider](ios/StarkVision/DirectProvider.swift) validates the endpoint and creates the provider request. A single device-only Keychain record stores either a direct connection or an optional gateway pairing. Speech recognition requires on-device support.
 
-[The native client](ios/StarkVision) uses AVFoundation for the iPhone camera or Meta Wearables DAT for supported glasses. It keeps a preview locally, freezes one user-selected frame and sends it through an ephemeral URLSession. The pairing secret is held in the iOS Keychain. Speech recognition requires on-device support.
+[Android](android/app/src/main/java/app/starkvision) uses the system photo picker, a camera intent or a foreground Meta DAT session. Capture ends the glasses preview. The [inference module](android/inference/src/main/kotlin/app/starkvision/Vision.kt) accepts one optional JPEG and up to six text turns. Android Keystore protects the encrypted per-provider profiles.
 
-## Gateway
+[The web app](web/app.js) requests camera permission on demand and converts images to JPEG up to 1,600 pixels on the longest side. Hiding the page stops the camera. [The static build](scripts/build-pwa.mjs) selects standalone mode before initialization. The [in-page controller](pwa/standalone.js) calls the shared settings, chat and API modules directly. It disables gateway-only actions, loopback and same-origin model requests. Browser credentials are omitted. Cross-origin API requests require provider CORS support.
+
+[The service worker](pwa/sw.js) caches only allowlisted static assets under a versioned key scoped to the installation URL. It never intercepts model POSTs or queues work. No API credentials, frames or chat history are written to browser storage. GitHub Pages serves the files. A separate static HTTPS host also works.
+
+Direct requests use HTTPS, refuse redirects and bind saved keys to their provider and API root. The camera preview stays local. A user action sends one optional frame and text. Previous images are excluded from conversation history. Each app has its own credentials and chat state.
+
+## Optional desktop gateway
 
 [Startup](src/start.mjs) binds the desktop to IPv4 loopback by default. The optional TLS listener serves only the device API. [HTTP routing](src/server.mjs) checks the loopback peer, exact Host, browser origin and a custom header for desktop controls. Native clients present a separate bearer token. Configuration never arrives through a device message.
 
@@ -23,6 +33,6 @@ iPhone or Meta DAT ── device token ──┘                    │
 
 ## Inference
 
-[API adapters](src/providers.mjs) convert the same input into Chat Completions, Anthropic Messages or xAI Responses payloads. Hosted endpoints are pinned by preset. Custom endpoints support HTTPS and loopback HTTP. Server responses are size-limited, and failures are mapped to messages without echoing request contents.
+[API adapters](src/providers.mjs) convert the same input into Chat Completions, Anthropic Messages or xAI Responses payloads. Hosted endpoints are pinned by preset. The desktop gateway accepts HTTPS and loopback HTTP for custom endpoints. Server responses are size-limited, and failures are mapped to messages without echoing request contents.
 
-[ChatGPT plan access](src/chatgpt.mjs) uses OpenID discovery, authorization code with PKCE, verified identity tokens and scoped Responses API access. Sign-in requires local browser interaction. Only registration identifiers and account hashes persist under the user’s home directory. Tokens are held in memory. See [account lifecycle](docs/chatgpt.md).
+[ChatGPT plan access](src/chatgpt.mjs) uses OpenID discovery, authorization code with PKCE, verified identity tokens and scoped Responses API access. Sign-in requires the desktop gateway and local browser interaction. Only registration identifiers and account hashes persist under the user’s home directory. Tokens are held in memory. See [account lifecycle](docs/chatgpt.md).
