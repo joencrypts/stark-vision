@@ -7,11 +7,23 @@ Use your Meta glasses as the camera. The Android 12+ companion manages pairing, 
 ## Start with your glasses
 
 1. Pair your supported glasses in [Meta AI](https://play.google.com/store/apps/details?id=com.facebook.stella) and update their firmware. A development build requires a verified Meta developer account and Developer Mode. Check [Meta setup](META.md) first.
-2. Install a debug APK built from a trusted checkout, or download **StarkVision-Android-debug** from a successful [Android workflow](https://github.com/joencrypts/stark-vision/actions/workflows/android.yml). Extract the archive and check the APK against its SHA-256 file. Different build machines can use different debug signing keys.
+2. Download [StarkVision-debug.apk](https://github.com/joencrypts/stark-vision/releases/download/v0.1.0-glasses-preview.1/StarkVision-debug.apk) and [SHA256SUMS.txt](https://github.com/joencrypts/stark-vision/releases/download/v0.1.0-glasses-preview.1/SHA256SUMS.txt) from the [same preview](https://github.com/joencrypts/stark-vision/releases/tag/v0.1.0-glasses-preview.1). [Check the APK](#verify-the-download) and open it on Android to install. The APK is ready to install without extracting a ZIP. If Android reports a signing conflict, check the build source before proceeding. Debug signing keys can differ between builds.
 3. In **Settings**, choose OpenAI, OpenRouter, Claude, Gemini, Grok, Z.AI GLM, Zhipu GLM (China) or an OpenAI-compatible HTTPS service. Enter your vision model ID and your own API key. Check your account’s access and charges before sending. See the [provider catalog](../docs/providers.md#hosted-apis).
 4. Wear your glasses. Tap **Connect glasses** and approve Nearby devices and the Meta AI prompts. The preview stays local. **Setup guide** opens Meta AI or Android app settings for troubleshooting.
 5. Choose **Ask**, **Describe**, **Read** or **Translate**. To review a still first, tap **Capture frame**. Check the image, add a question or target language and tap **Send**. **Remove photo** discards it. To ask immediately, choose **Capture & send** during a live preview. That shares one new glasses photo and the current prompt with the displayed provider. Both actions end the preview.
 6. Ask text-only follow-ups in **Ask** mode or reconnect to take another photo. **Cancel** stops waiting for a response. The provider may already have received the request. **New chat** clears prior turns.
+
+## Verify the download
+
+In the download folder, run the command for your computer.
+
+| System | Command |
+| --- | --- |
+| macOS | `shasum -a 256 StarkVision-debug.apk` |
+| Linux | `sha256sum StarkVision-debug.apk` |
+| Windows PowerShell | `(Get-FileHash -Algorithm SHA256 .\StarkVision-debug.apk).Hash` |
+
+Compare all 64 characters with the **StarkVision-debug.apk** entry in `SHA256SUMS.txt`, ignoring letter case. The other entries are for the simulator and web archives. You only need the row for the file you downloaded. Stop if the values differ.
 
 ## Voice and fallback
 

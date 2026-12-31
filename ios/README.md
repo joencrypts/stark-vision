@@ -15,6 +15,12 @@ Stark Vision uses your **Meta glasses** as its default camera. The iPhone handle
 
 If your glasses are unavailable, tap **Use iPhone camera instead → Start iPhone preview** to use the rear camera. Switch back with **Back to Meta glasses**. A timeout, denied permission or disconnection never switches cameras.
 
+## Try the interface in Simulator
+
+Download [StarkVision-simulator.zip](https://github.com/joencrypts/stark-vision/releases/download/v0.1.0-glasses-preview.1/StarkVision-simulator.zip) and [SHA256SUMS.txt](https://github.com/joencrypts/stark-vision/releases/download/v0.1.0-glasses-preview.1/SHA256SUMS.txt) from the [same preview](https://github.com/joencrypts/stark-vision/releases/tag/v0.1.0-glasses-preview.1). On your Mac, run `shasum -a 256 StarkVision-simulator.zip` in the download folder. Compare the digest with the simulator ZIP entry and stop if they differ.
+
+Extract the ZIP and drag `StarkVision.app` onto a running iPhone Simulator. For a live glasses preview, [build for a physical iPhone](#build-the-app).
+
 ## Use the glasses with iOS Voice Control
 
 After registration and the first camera approval, you can use [Apple Voice Control](https://support.apple.com/guide/iphone/use-voice-control-iph2c21a3c88/ios) to activate controls while the app stays open on an unlocked phone. In English, try “Tap Start glasses preview” followed by “Tap Capture frame”. To send the reviewed image, say “Tap Send selected photo”. “Tap Capture and send” sends a live frame immediately. Say “Show names” for the controls available on your screen. Voice Control is optional and separate from the built-in Meta assistant. Stark Vision does not listen for a wake word.
