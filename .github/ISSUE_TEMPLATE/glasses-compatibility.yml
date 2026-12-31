@@ -1,0 +1,81 @@
+name: Smart glasses compatibility
+description: Share a working setup or report where a glasses test stopped.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This report is public.** Check [existing reports](https://github.com/joencrypts/stark-vision/issues) first. Include the glasses model and what happened in the title.
+
+        Share only what you tested. A preview check is useful on its own. You can stop before sending an image to a model.
+        Leave out names, serial numbers, account details, API keys, pairing codes, links to sign in, photos and raw logs.
+  - type: input
+    id: glasses
+    attributes:
+      label: Glasses model
+      description: Include the generation and firmware version if known.
+      placeholder: Ray-Ban Meta, second generation
+    validations:
+      required: true
+  - type: dropdown
+    id: client
+    attributes:
+      label: Where did you run Stark Vision?
+      options:
+        - iPhone app
+        - Android app
+        - Web app on a phone or computer
+        - Browser on the glasses
+        - Other setup
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Device and software versions
+      description: Include the phone or device model, OS, app build or browser version, and companion app version if known.
+      placeholder: iPhone 15, iOS 18.5, Debug build, Meta AI version unknown
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Which camera or image source did you verify?
+      description: For a live preview, try covering the phone lenses and looking at a printed word through the glasses. Keep other people out of frame.
+      options:
+        - Live camera on the glasses
+        - Photo imported from the glasses
+        - Phone camera only
+        - No preview or image available
+        - Another source or unsure
+    validations:
+      required: true
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: How did the test go?
+      options:
+        - Worked for the steps tested
+        - Worked intermittently
+        - Blocked during setup or use
+        - Unexpected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: observations
+    attributes:
+      label: What did you try and what happened?
+      description: Give the steps, expected result and actual result. If something failed, name the first failing step and how often it happened.
+      placeholder: |
+        I paired the glasses and approved camera access. I expected the preview to follow my head movements.
+        With the phone lenses covered, the word came into view each time I turned toward the card.
+        I stopped at preview and did not test model replies or audio.
+      render: text
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Public report
+      options:
+        - label: I checked the title and report for private information and removed any sensitive details.
+          required: true

@@ -2,7 +2,9 @@
 
 Ask a vision model about what you see through your smart glasses. Read a sign, translate a menu or describe a scene. **The camera is on your glasses.** Your iPhone or Android companion handles permissions, shows the preview and sends one still to your chosen model. You can listen to the answer on your glasses. No computer needs to stay running.
 
-[**Set up Ray-Ban Meta on iPhone**](ios/README.md#first-use-with-ray-ban-meta) · [**Connect Meta glasses on Android**](android/META.md) · [Models and keys](docs/providers.md)
+**Development preview · Physical glasses testing pending.** Pairing, live capture and audio routing still need verification on a real Ray-Ban Meta and iPhone or Android phone. The iOS download runs in Simulator only.
+
+[**Set up Ray-Ban Meta on iPhone**](ios/README.md#first-use-with-ray-ban-meta) · [**Connect Meta glasses on Android**](android/META.md) · [Models and keys](docs/providers.md) · [Report a glasses test](https://github.com/joencrypts/stark-vision/issues/new?template=glasses-compatibility.yml)
 
 ## Connect Meta glasses
 

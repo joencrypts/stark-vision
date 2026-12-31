@@ -1,5 +1,7 @@
 # Stark Vision for iPhone
 
+**Development preview.** Testing with a physical iPhone and Ray-Ban Meta glasses is pending. The simulator archive cannot connect to your glasses. Build and sign the app for your device to try the live camera.
+
 Stark Vision uses your **Meta glasses** as its default camera. The iPhone handles Meta AI registration, shows a preview, runs dictation and sends a single selected frame to your vision model. The iPhone camera stays off unless you explicitly choose it. No computer needs to stay running after you install the native companion.
 
 ## First use with Ray-Ban Meta

@@ -1,5 +1,7 @@
 # Stark Vision for Android
 
+**Development preview.** Testing with a physical Android phone and Ray-Ban Meta glasses is pending. The debug APK is intended for development testing.
+
 Use your Meta glasses as the camera. The Android 12+ companion manages pairing, shows the preview and contacts your chosen model directly. It runs without a computer. The phone camera stays off unless you select it under **Phone fallback**.
 
 ## Start with your glasses
