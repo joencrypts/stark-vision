@@ -18,16 +18,21 @@ Try covering the phone lens and looking at a printed word through the glasses. T
 
 ## Native apps
 
-| Companion | Live glasses connection | Local key storage | Install |
-| --- | --- | --- | --- |
-| iOS 17.2+ | Meta Wearables DAT, Bluetooth Classic in Debug and Wi-Fi in Release | Device-only iOS Keychain | [Sign and run with Xcode](ios/README.md#build-the-app) |
-| Android 12+ | Meta Wearables DAT | Android Keystore protects the encrypted profile | [Build](android/README.md#build-and-test) · [Debug builds](https://github.com/joencrypts/stark-vision/actions/workflows/android.yml) |
+The [glasses-first preview](https://github.com/joencrypts/stark-vision/releases/tag/v0.1.0-glasses-preview.1) has public downloads. Choose the build for your device.
 
-These are development builds. A real iPhone needs a signed device build. The [simulator archive](https://github.com/joencrypts/stark-vision/actions/workflows/ios.yml) only runs in Simulator. For Android, download **StarkVision-Android-debug** from a successful run while signed into GitHub, extract it, verify the SHA-256 file and open the APK. Each CI build may have a different debug signing key.
+| Platform | Install | Local key storage |
+| --- | --- | --- |
+| iPhone · iOS 17.2+ | [Build and sign with Xcode](ios/README.md#build-the-app) for live glasses access. Debug uses Bluetooth Classic and Release uses Wi-Fi. | Device-only iOS Keychain |
+| Android 12+ | [Download the debug APK](https://github.com/joencrypts/stark-vision/releases/download/v0.1.0-glasses-preview.1/StarkVision-debug.apk) · [Verify and install](android/README.md#start-with-your-glasses) · [Build from source](android/README.md#build-and-test) | Android Keystore protects the encrypted profile |
+| Xcode Simulator | [Download the simulator ZIP](https://github.com/joencrypts/stark-vision/releases/download/v0.1.0-glasses-preview.1/StarkVision-simulator.zip) for UI testing only. It cannot run on an iPhone or pair with glasses. | Simulator only |
+
+Before installing or extracting a download, compare its SHA-256 digest with the row for that filename in [SHA256SUMS.txt](https://github.com/joencrypts/stark-vision/releases/download/v0.1.0-glasses-preview.1/SHA256SUMS.txt). The [Android instructions](android/README.md#verify-the-download) include commands for checking one file.
 
 [Meta's SDK](https://developers.meta.com/wearables/device-access-toolkit/) handles compatible models, registration and permissions. [Personal Bluetooth testing](https://github.com/meta/meta-wearables-dat-ios/issues/276) has lower bandwidth than the Wi-Fi build. This project has no store listing or public Meta approval. The phone must run the companion for a live preview on standard Ray-Ban Meta glasses. It does not replace the built-in wake word.
 
 ## Other glasses and the web app
+
+To self-host, extract the [web ZIP](https://github.com/joencrypts/stark-vision/releases/download/v0.1.0-glasses-preview.1/StarkVision-web.zip) and serve its contents over HTTPS. Keep `index.html` at the root of the extracted site.
 
 The [web app](https://joencrypts.github.io/stark-vision/) supports imported glasses photos and cameras the browser exposes by name. Open **Set up glasses** to pick an available camera. For a photo saved from your glasses' companion app, choose **Import photo**. A phone browser cannot pair with Ray-Ban Meta through the native SDK. Other glasses with proprietary camera protocols need a compatible integration.
 
