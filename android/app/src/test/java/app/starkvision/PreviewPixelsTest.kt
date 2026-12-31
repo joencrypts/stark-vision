@@ -8,7 +8,11 @@ class PreviewPixelsTest {
     @Test fun packsUAndVPlanesWithoutConsumingTheSdkBuffer() {
         val frame = ByteBuffer.allocateDirect(14)
             .put(byteArrayOf(99, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 21, 22, 99))
-            .position(1).limit(13).asReadOnlyBuffer()
+            .apply {
+                position(1)
+                limit(13)
+            }
+            .asReadOnlyBuffer()
         assertArrayEquals(
             byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8, 21, 11, 22, 12),
             previewNv21(frame, 4, 2)
